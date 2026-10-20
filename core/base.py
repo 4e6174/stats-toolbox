@@ -1,19 +1,18 @@
 from abc import ABC, abstractmethod
 
-from numpy.typing import NDArray
-
 from core.schemas import Parameters
+from core.typing import Density, Probability, Value
 
 
 class Distribution(ABC):
     @abstractmethod
-    def pdf(x: NDArray) -> NDArray: ...
+    def pdf(x: Value) -> Density: ...
 
     @abstractmethod
-    def cdf(x: NDArray) -> NDArray: ...
+    def cdf(x: Value) -> Probability: ...
 
     @abstractmethod
-    def icdf(x: NDArray) -> NDArray: ...
+    def icdf(x: Probability) -> Value: ...
 
 
 class ParametricDistribution(Distribution):
