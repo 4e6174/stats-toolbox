@@ -3,13 +3,21 @@ from abc import ABC, abstractmethod
 import numpy as np
 
 from core.schemas import Parameters
-from core.typing import Density, Probability, Shape, Value
+from core.typing import BroadcastableFloat, Density, Probability, Shape, Value
 
 
 class Distribution(ABC):
     @property
     @abstractmethod
     def shape(self) -> Shape: ...
+
+    @property
+    @abstractmethod
+    def mean(self) -> BroadcastableFloat: ...
+
+    @property
+    @abstractmethod
+    def var(self) -> BroadcastableFloat: ...
 
     @abstractmethod
     def pdf(x: Value) -> Density: ...

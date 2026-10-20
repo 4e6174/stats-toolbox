@@ -1,2 +1,2 @@
 MEAN = "mean"
-STD = "std"
+VAR = "var"

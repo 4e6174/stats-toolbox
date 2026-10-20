@@ -16,6 +16,10 @@ class Exponential(ParametricDistribution):
     def mean(self) -> BroadcastableFloat:
         return self.params.get(labels.MEAN)
 
+    @property
+    def var(self):
+        return self.params.get(labels.MEAN) ** 2
+
     def pdf(self, x: Value) -> Density:
         return (1 / self.mean) * np.exp(-x / self.mean)
 
@@ -28,23 +32,23 @@ class Exponential(ParametricDistribution):
 
 class Normal(ParametricDistribution):
     def __init__(self, mean: BroadcastableFloat, std: BroadcastableFloat):
-        self.params = Parameters({labels.MEAN: mean, labels.STD: std})
+        self.params = Parameters({labels.MEAN: mean, labels.VAR: std**2})
 
     @property
     def mean(self) -> BroadcastableFloat:
         return self.params.get(labels.MEAN)
 
     @property
-    def std(self) -> BroadcastableFloat:
-        return self.params.get(labels.STD)
+    def var(self) -> BroadcastableFloat:
+        return self.params.get(labels.VAR)
 
     def pdf(self, x: Value) -> Density:
-        return (1 / (np.sqrt(2 * np.pi) * self.std)) * np.exp(
-            -((x - self.mean) ** 2) / (2 * self.std**2)
+        return (1 / np.sqrt(2 * np.pi * self.var)) * np.exp(
+            -((x - self.mean) ** 2) / (2 * self.var)
         )
 
     def cdf(self, x: Value) -> Density:
-        return (1 / 2) * (1 + erfinv((x - self.mean) / (np.sqrt(2) * np.std)))
+        return (1 / 2) * (1 + erfinv((x - self.mean) / (np.sqrt(2 * self.var))))
 
     def icdf(self, x: Probability) -> Value:
-        return self.mean + self.std * np.sqrt(2) * erfinv(2 * x - 1)
+        return self.mean + np.sqrt(2 * self.var) * erfinv(2 * x - 1)
