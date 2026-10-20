@@ -1,1 +1,2 @@
 MEAN = "mean"
+STD = "std"
