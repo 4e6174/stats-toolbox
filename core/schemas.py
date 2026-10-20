@@ -1,8 +1,16 @@
+import numpy as np
+
 from core.typing import BroadcastableFloat
 
 
 class Parameters:
     _params: dict[str, BroadcastableFloat]
+
+    @property
+    def shape(self):
+        return np.broadcast_shapes(
+            *(np.asarray(param).shape for param in self._params.values())
+        )
 
     def __init__(self, params_dict: dict[str, BroadcastableFloat]):
         self._params = params_dict
