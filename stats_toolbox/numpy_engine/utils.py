@@ -59,7 +59,7 @@ def multi_dim_index_search(
         check_no_nan(grid)
         check_sorted_ascending(grid)
         check_sufficient_size(grid, axis=0, min_size=2)
-        check_shapes(values, grid, secondary_dims=True)
+        check_shapes(values, grid, mode="secondary_dims")
 
     # Make a matrix of boolean to identify, for each value, the elements of the grid that are bigger than the value
     matrix_bool = np.expand_dims(grid, axis=-1).swapaxes(0, -1) >= np.expand_dims(
@@ -76,12 +76,7 @@ def multi_dim_index_search(
     mask_lower = values < grid[0]  # (n_values,m1,m2,...mN)
     mask_upper = values > grid[-1]  # (n_values,m1,m2,...mN)
 
-    # For these values, we assign the first and last segments
-    # Doing so, we can extend the first and last segments to get approximations for the values outside of the extreme values of the grid
-    indexes[mask_lower] = 0  # broadcast to all values affected by the mask
-    indexes[mask_upper] = (
-        grid.shape[0] - 2
-    )  # broadcast to all values affected by the mask
+    indexes = np.clip(indexes, 0, grid.shape[0] - 2)
 
     # Save values that were outside
     outside_values = np.logical_or(mask_lower, mask_upper)
@@ -125,7 +120,7 @@ def multi_dim_value_search(
         indexes = np.expand_dims(indexes, axis=0)
 
     if make_checks:
-        check_shapes(indexes, grid, secondary_dims=True)
+        check_shapes(indexes, grid, mode="secondary_dims")
         check_indexes_along_axis(indexes, grid, axis=0)
 
     # Use the indexes along first axis to get the corresponding values

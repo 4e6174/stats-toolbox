@@ -61,7 +61,7 @@ def check_sorted_ascending(arr: NDArray[np.float64], strict: bool = False) -> No
 def check_shapes(
     arr_1: NDArray,
     arr_2: NDArray,
-    mode: Literal["strict", "broadcastable", "secondary_dims"] = "strict",
+    mode: Literal["strict", "broadcast", "secondary_dims"] = "strict",
 ) -> None:
     """Check two arrays have compatible shapes"""
 

@@ -33,7 +33,7 @@ def linear_interpolation(
         check_no_nan(x_grid)
         check_no_nan(y_grid)
 
-        check_sorted_ascending(x_grid)
+        check_sorted_ascending(x_grid, strict=True)
 
         check_shapes(x, x_grid, mode="secondary_dims")
         check_shapes(x, y_grid, mode="secondary_dims")
