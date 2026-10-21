@@ -65,6 +65,11 @@ class LinearInterpolator:
         fill_value: float = np.nan,
     ) -> NDArray[np.float64] | np.float64:
 
+        x = np.asarray(x)
+        if x.ndim == 0 and self.y_grid.ndim > 1:
+            # Scalar evaluated at the same point for every secondary dimension of y
+            x = np.broadcast_to(x, self.y_grid.shape[1:])
+
         if self.make_checks:
             check_no_nan(x)
             if self.y_grid.ndim > 1:
