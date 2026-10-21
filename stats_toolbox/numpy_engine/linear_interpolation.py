@@ -1,6 +1,7 @@
 import numpy as np
 from numpy.typing import NDArray
 
+from stats_toolbox.numpy_engine.checks import check_shapes
 from stats_toolbox.numpy_engine.utils import (
     IndexSearchResults,
     multi_dim_index_search,
@@ -17,10 +18,7 @@ def linear_interpolation(
     clip_to_custom: tuple[NDArray[np.float64], NDArray[np.float64]] | None = None,
 ) -> NDArray[np.float64]:
 
-    if x_grid.shape != y_grid.shape:
-        raise ValueError(
-            f"Expected arrays of same shapes but got {x_grid.shape} and {y_grid.shape}"
-        )
+    check_shapes(x_grid, y_grid, strict=True)
 
     # Search the corresponding index of the x values in the grid
     index_search_results: IndexSearchResults = multi_dim_index_search(x, x_grid)
