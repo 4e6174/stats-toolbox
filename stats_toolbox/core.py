@@ -2,8 +2,7 @@ from abc import ABC, abstractmethod
 
 import numpy as np
 
-from core.schemas import Parameters
-from core.typing import BroadcastableFloat, Density, Probability, Shape, Value
+from stats_toolbox.typing import BroadcastableFloat, Density, Probability, Shape, Value
 
 
 class Distribution(ABC):
@@ -33,15 +32,3 @@ class Distribution(ABC):
         u = np.random.uniform(size=size)
         value = self.icdf(u)
         return value
-
-
-class ParametricDistribution(Distribution):
-    params: Parameters
-
-    def __init__(self, **kwargs):
-        params_dict = {key: value for key, value in kwargs.items()}
-        self.params = Parameters(params_dict)
-
-    @property
-    def shape(self) -> Shape:
-        return self.params.shape

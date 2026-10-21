@@ -2,8 +2,8 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.fft import fft, ifft
 
-from core.base import Distribution
-from core.parametric_distribution import Normal
+from stats_toolbox.core import Distribution
+from stats_toolbox.parametric import Normal
 
 
 def convolution_gaussian(distribs: list[Distribution]) -> Distribution:

@@ -1,10 +1,9 @@
 import numpy as np
 from scipy.special import erfinv
 
-from core import labels
-from core.base import ParametricDistribution
-from core.schemas import Parameters
-from core.typing import BroadcastableFloat, Density, Probability, Value
+from stats_toolbox import labels
+from stats_toolbox.parametric.core import Parameters, ParametricDistribution
+from stats_toolbox.typing import BroadcastableFloat, Density, Probability, Value
 
 
 class Exponential(ParametricDistribution):

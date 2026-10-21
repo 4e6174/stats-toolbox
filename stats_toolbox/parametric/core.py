@@ -1,6 +1,7 @@
 import numpy as np
 
-from core.typing import BroadcastableFloat
+from stats_toolbox.core import Distribution
+from stats_toolbox.typing import BroadcastableFloat, Shape
 
 
 class Parameters:
@@ -20,3 +21,15 @@ class Parameters:
 
     def set(self, name: str, value: BroadcastableFloat):
         self._params[name] = value
+
+
+class ParametricDistribution(Distribution):
+    params: Parameters
+
+    def __init__(self, **kwargs):
+        params_dict = {key: value for key, value in kwargs.items()}
+        self.params = Parameters(params_dict)
+
+    @property
+    def shape(self) -> Shape:
+        return self.params.shape
