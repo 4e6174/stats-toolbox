@@ -23,7 +23,7 @@ class IndexSearchResults:
 
 
 def multi_dim_index_search(
-    values: NDArray[np.float64], grid: NDArray[np.float64]
+    values: NDArray[np.float64], grid: NDArray[np.float64], make_checks: bool = False
 ) -> IndexSearchResults:
     """Identify the segments on which values are located in a given grid.
     Used in multi-dimensional context: Process an array of values, and return an array of same shape with corresponding indexes
@@ -40,17 +40,11 @@ def multi_dim_index_search(
     Args:
         values (NDArray[np.float64]): Values to compare to the elements of the array. Shape (n_values,m1,m2,...mN)
         grid (NDArray[np.float64]): Reference grid to get indexes from. Shape (n_grid,m1,m2,...,mN)
-
-
-    Raises:
-        ValueError: If dimensions don't match
+        make_checks (bool): Perform health checks for NaNs and shapes before operations
 
     Returns:
         IndexSearchResults: Search results with the segments index and identification of the values out of bounds.
     """
-
-    check_no_nan(grid)
-    check_sorted_ascending(grid)
 
     # To use array operations in any case
     values = np.atleast_1d(values)
@@ -60,7 +54,10 @@ def multi_dim_index_search(
     if single_value_slice:
         values = np.expand_dims(values, axis=0)
 
-    check_shapes(values, grid, secondary_dims=True)
+    if make_checks:
+        check_no_nan(grid)
+        check_sorted_ascending(grid)
+        check_shapes(values, grid, secondary_dims=True)
 
     # Make a matrix of boolean to identify, for each value, the elements of the grid that are bigger than the value
     matrix_bool = np.expand_dims(grid, axis=-1).swapaxes(0, -1) >= np.expand_dims(
@@ -95,7 +92,9 @@ def multi_dim_index_search(
     return IndexSearchResults(indexes=indexes, outside_values=outside_values)
 
 
-def multi_dim_value_search(indexes: NDArray[np.float64], grid: NDArray[np.float64]):
+def multi_dim_value_search(
+    indexes: NDArray[np.float64], grid: NDArray[np.float64], make_checks: bool = False
+):
     """Identify the elements of a grid corresponding to indexes along the first dimension.
     Used in multi-dimensional context : Process an array of indexes, and return an array of same shape with corresponding values
     along the first dimension for each element of the indexes.
@@ -109,10 +108,7 @@ def multi_dim_value_search(indexes: NDArray[np.float64], grid: NDArray[np.float6
     Args:
         indexes (NDArray[np.int64]): Indexes to get from the array. Shape (n_indexes,m1,m2,...mN)
         grid (NDArray[np.float64]): Reference grid to get values from. Shape (n_grid,m1,m2,...mN)
-
-
-    Raises:
-        NumToolsError: If dimensions don't match
+        make_checks (bool): Perform health checks for NaNs and shapes before operations
 
     Returns:
         NDArray[np.float64]: Values for each index, in the same shape as indexes.
@@ -126,8 +122,9 @@ def multi_dim_value_search(indexes: NDArray[np.float64], grid: NDArray[np.float6
     if single_index_slice:
         indexes = np.expand_dims(indexes, axis=0)
 
-    check_shapes(indexes, grid, secondary_dims=True)
-    check_indexes_along_axis(indexes, grid, axis=0)
+    if make_checks:
+        check_shapes(indexes, grid, secondary_dims=True)
+        check_indexes_along_axis(indexes, grid, axis=0)
 
     # Use the indexes along first axis to get the corresponding values
     values = np.take_along_axis(grid, indexes, axis=0)

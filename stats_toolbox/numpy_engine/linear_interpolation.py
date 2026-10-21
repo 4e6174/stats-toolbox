@@ -1,7 +1,11 @@
 import numpy as np
 from numpy.typing import NDArray
 
-from stats_toolbox.numpy_engine.checks import check_shapes
+from stats_toolbox.numpy_engine.checks import (
+    check_no_nan,
+    check_shapes,
+    check_sorted_ascending,
+)
 from stats_toolbox.numpy_engine.utils import (
     IndexSearchResults,
     multi_dim_index_search,
@@ -16,9 +20,20 @@ def linear_interpolation(
     clip_to_bounds: bool = False,
     fill_outside: float | None = None,
     clip_to_custom: tuple[NDArray[np.float64], NDArray[np.float64]] | None = None,
+    make_checks: bool = False,
 ) -> NDArray[np.float64]:
 
-    check_shapes(x_grid, y_grid, strict=True)
+    if make_checks:
+        check_shapes(x_grid, y_grid, mode="strict")
+
+        check_no_nan(x)
+        check_no_nan(x_grid)
+        check_no_nan(y_grid)
+
+        check_sorted_ascending(x_grid)
+
+        check_shapes(x, x_grid, mode="secondary_dims")
+        check_shapes(x, y_grid, mode="secondary_dims")
 
     # Search the corresponding index of the x values in the grid
     index_search_results: IndexSearchResults = multi_dim_index_search(x, x_grid)

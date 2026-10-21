@@ -1,3 +1,5 @@
+from typing import Literal
+
 import numpy as np
 from numpy.typing import NDArray
 
@@ -18,7 +20,7 @@ def check_no_nan(arr: NDArray[np.float64]) -> None:
         )
 
 
-def check_sorted_ascending(arr: NDArray[np.float64], strict: bool = True) -> None:
+def check_sorted_ascending(arr: NDArray[np.float64], strict: bool = False) -> None:
     """Check that an array is sorted along the first dimension"""
 
     # Differences between consecutive elements along the first dimension
@@ -40,18 +42,16 @@ def check_sorted_ascending(arr: NDArray[np.float64], strict: bool = True) -> Non
 def check_shapes(
     arr_1: NDArray[np.float64],
     arr_2: NDArray[np.float64],
-    strict: bool = False,
-    broadcast: bool = False,
-    secondary_dims: bool = False,
+    mode: Literal["strict", "broadcastable", "secondary_dims"] = "strict",
 ) -> None:
     """Check two arrays have compatible shapes"""
 
-    if strict and arr_1.shape != arr_2.shape:
+    if mode == "strict" and arr_1.shape != arr_2.shape:
         raise NumpyEngineError(
             f"Expected arrays of same shapes but got {arr_1.shape} and {arr_2.shape}"
         )
 
-    if broadcast:
+    if mode == "broadcast":
         try:
             np.broadcast_shapes(arr_1.shape, arr_2.shape)
         except ValueError:
@@ -60,7 +60,7 @@ def check_shapes(
             )
 
     if (
-        secondary_dims
+        mode == "secondary_dims"
         and arr_1.ndim > 1
         and arr_2.ndim > 1
         and arr_1.shape[1:] != arr_2.shape[1:]
