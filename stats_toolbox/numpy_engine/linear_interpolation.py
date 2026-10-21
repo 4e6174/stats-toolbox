@@ -1,3 +1,5 @@
+from typing import Literal
+
 import numpy as np
 from numpy.typing import NDArray
 
@@ -9,20 +11,20 @@ from stats_toolbox.numpy_engine.checks import (
 )
 from stats_toolbox.numpy_engine.utils import (
     IndexSearchResults,
+    expand_single_slice,
     multi_dim_index_search,
     multi_dim_value_search,
 )
 
 
 def linear_interpolation(
-    x: NDArray[np.float64],
+    x: NDArray[np.float64] | float,
     x_grid: NDArray[np.float64],
     y_grid: NDArray[np.float64],
-    clip_to_bounds: bool = False,
-    fill_outside: float | None = None,
-    clip_to_custom: tuple[NDArray[np.float64], NDArray[np.float64]] | None = None,
-    make_checks: bool = False,
-) -> NDArray[np.float64]:
+    outside: Literal["extrapolate", "fill", "clip"] = "extrapolate",
+    fill_value: float = np.nan,
+    make_checks: bool = True,
+) -> NDArray[np.float64] | np.float64:
 
     if make_checks:
         check_shapes(x_grid, y_grid, mode="strict")
@@ -35,8 +37,7 @@ def linear_interpolation(
 
         check_sorted_ascending(x_grid, strict=True)
 
-        check_shapes(x, x_grid, mode="secondary_dims")
-        check_shapes(x, y_grid, mode="secondary_dims")
+        check_shapes(expand_single_slice(x, x_grid)[0], x_grid, mode="secondary_dims")
 
     # Search the corresponding index of the x values in the grid
     index_search_results: IndexSearchResults = multi_dim_index_search(x, x_grid)
@@ -51,16 +52,13 @@ def linear_interpolation(
 
     # Compute coefficient of the interpolation
     alpha = (x - x_inf) / (x_sup - x_inf)
+    if outside == "clip":
+        alpha = np.clip(alpha, 0, 1)
     # Apply the coefficient to get the y values interpolated
     y = y_inf + alpha * (y_sup - y_inf)
 
-    if fill_outside is not None:
-        y[index_search_results.outside_values] = fill_outside
+    if outside == "fill":
+        y = np.where(index_search_results.outside_values, fill_value, y)
 
-    if clip_to_bounds:
-        y = np.clip(y, y_grid.min(axis=0), y_grid.max(axis=0))
-
-    if clip_to_custom is not None:
-        y = np.clip(y, clip_to_custom[0], clip_to_custom[1])
-
-    return y
+    # Convert 0-d arrays to numpy scalars, for consistent outputs with scalar inputs
+    return y[()]

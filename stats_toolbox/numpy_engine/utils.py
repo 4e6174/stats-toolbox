@@ -12,6 +12,16 @@ from stats_toolbox.numpy_engine.checks import (
 )
 
 
+def expand_single_slice(values: NDArray, grid: NDArray) -> tuple[NDArray, bool]:
+    """Add a first axis to values if they are a single slice of the grid (shape (m1,m2,...,mN)).
+    A scalar is a single slice of a 1D grid."""
+    values = np.asarray(values)
+    single_slice = values.shape == grid.shape[1:]
+    if single_slice:
+        values = np.expand_dims(values, axis=0)
+    return values, single_slice
+
+
 @dataclass
 class IndexSearchResults:
     """Data class containing two arrays of same shape, used to structure the output of multi_dim_index_search."""
@@ -47,13 +57,7 @@ def multi_dim_index_search(
         IndexSearchResults: Search results with the segments index and identification of the values out of bounds.
     """
 
-    # To use array operations in any case
-    values = np.atleast_1d(values)
-
-    # To allow single value slices (shape (m1,m2,...,mN)) instead of arrays, add a dim on first axis
-    single_value_slice = (grid.ndim > 1) and (values.shape == grid.shape[1:])
-    if single_value_slice:
-        values = np.expand_dims(values, axis=0)
+    values, single_value_slice = expand_single_slice(values, grid)
 
     if make_checks:
         check_no_nan(grid)
@@ -61,25 +65,14 @@ def multi_dim_index_search(
         check_sufficient_size(grid, axis=0, min_size=2)
         check_shapes(values, grid, mode="secondary_dims")
 
-    # Make a matrix of boolean to identify, for each value, the elements of the grid that are bigger than the value
-    matrix_bool = np.expand_dims(grid, axis=-1).swapaxes(0, -1) >= np.expand_dims(
-        values, axis=-1
-    )
-    # Take the argmax across elements of the grid to get the index of the first element superior to the value, for each value
-    indexes = matrix_bool.argmax(axis=-1)
-
-    # Subtract 1 to get the left side of the segment for each value (biggest inferior element)
-    indexes = indexes - 1
-
-    # Identify the values outside of the bounds
-    # Create boolean arrays of the same shape as values with True if the searched value was outside of the extreme values of the grid
-    mask_lower = values < grid[0]  # (n_values,m1,m2,...mN)
-    mask_upper = values > grid[-1]  # (n_values,m1,m2,...mN)
-
+    # Count the number of grid points inferior to the value to get the index of the segment
+    indexes = (
+        np.expand_dims(grid, -1).swapaxes(0, -1) < np.expand_dims(values, -1)
+    ).sum(axis=-1) - 1
     indexes = np.clip(indexes, 0, grid.shape[0] - 2)
 
     # Save values that were outside
-    outside_values = np.logical_or(mask_lower, mask_upper)
+    outside_values = np.logical_or(values < grid[0], values > grid[-1])
 
     # Squeeze to remove possible expanded dims that were added at the start
     if single_value_slice:
@@ -111,13 +104,7 @@ def multi_dim_value_search(
         NDArray[np.float64]: Values for each index, in the same shape as indexes.
     """
 
-    # To use array operations in any case
-    indexes = np.atleast_1d(indexes)
-
-    # To allow single index slices (shape (m1,m2,...,mN)) instead of arrays, add a dim on first axis
-    single_index_slice = (grid.ndim > 1) and (indexes.shape == grid.shape[1:])
-    if single_index_slice:
-        indexes = np.expand_dims(indexes, axis=0)
+    indexes, single_index_slice = expand_single_slice(indexes, grid)
 
     if make_checks:
         check_shapes(indexes, grid, mode="secondary_dims")

@@ -10,9 +10,9 @@ class NumpyEngineError(Exception):
 
 def check_has_axis(arr: NDArray, axis: int) -> None:
     """Check that an array has the requested axis"""
-    if arr.ndim < axis:
+    if arr.ndim <= axis:
         raise NumpyEngineError(
-            f"Expected operations along {axis} but got an array with {arr.ndim} dimensions"
+            f"Expected operations along axis {axis} but got an array with {arr.ndim} dimensions"
         )
 
 
@@ -78,12 +78,7 @@ def check_shapes(
                 f"Expected arrays of broadcastable shapes but got {arr_1.shape} and {arr_2.shape}"
             )
 
-    if (
-        mode == "secondary_dims"
-        and arr_1.ndim > 1
-        and arr_2.ndim > 1
-        and arr_1.shape[1:] != arr_2.shape[1:]
-    ):
+    if mode == "secondary_dims" and arr_1.shape[1:] != arr_2.shape[1:]:
         raise NumpyEngineError(
             f"Expected arrays of same shape over secondary dimensions, got {arr_1.shape} and {arr_2.shape}"
         )
