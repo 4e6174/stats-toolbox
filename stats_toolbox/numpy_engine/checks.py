@@ -61,7 +61,7 @@ def check_sorted_ascending(arr: NDArray[np.float64], strict: bool = False) -> No
 def check_shapes(
     arr_1: NDArray,
     arr_2: NDArray,
-    mode: Literal["strict", "broadcast", "secondary_dims"] = "strict",
+    mode: Literal["strict", "broadcast", "secondary_dims", "first_dim"] = "strict",
 ) -> None:
     """Check two arrays have compatible shapes"""
 
@@ -83,6 +83,11 @@ def check_shapes(
             f"Expected arrays of same shape over secondary dimensions, got {arr_1.shape} and {arr_2.shape}"
         )
 
+    if mode == "first_dim" and arr_1.shape[:1] != arr_2.shape[:1]:
+        raise NumpyEngineError(
+            f"Expected arrays of same size along the first dimension, got {arr_1.shape} and {arr_2.shape}"
+        )
+
 
 def check_indexes_along_axis(
     indexes: NDArray[np.int64], arr: NDArray, axis: int
@@ -90,7 +95,9 @@ def check_indexes_along_axis(
     """Check that indexes can be taken along the requested axis"""
     check_has_axis(arr, axis)
 
-    if (indexes >= arr.shape[axis]).any() or (indexes < 0).any():
+    invalid_mask = np.logical_or(indexes >= arr.shape[axis], indexes < 0)
+
+    if invalid_mask.any():
         raise NumpyEngineError(
-            f"Expected take along axis {axis}, but got index {indexes[np.logical_or((indexes >= arr.shape[axis]), (indexes < 0))]} with size : {arr.shape[axis]}"
+            f"Expected take along axis {axis}, but got index {indexes[invalid_mask]} with size : {arr.shape[axis]}"
         )
