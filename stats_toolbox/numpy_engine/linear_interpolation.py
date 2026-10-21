@@ -37,7 +37,9 @@ class LinearInterpolator:
 
         if make_checks:
             check_shapes(
-                x_grid, y_grid, mode="first_dim" if x_grid.ndim == 1 else "strict"
+                x_grid.shape,
+                y_grid.shape,
+                mode="first_dim" if x_grid.ndim == 1 else "strict",
             )
 
             check_sufficient_size(x_grid, axis=0, min_size=2)
@@ -67,8 +69,8 @@ class LinearInterpolator:
             check_no_nan(x)
             if self.y_grid.ndim > 1:
                 check_shapes(
-                    expand_single_slice(x, self.y_grid)[0],
-                    self.y_grid,
+                    expand_single_slice(x, self.y_grid)[0].shape,
+                    self.y_grid.shape,
                     mode="secondary_dims",
                 )
 

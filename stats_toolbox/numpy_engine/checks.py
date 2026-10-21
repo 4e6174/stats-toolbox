@@ -3,6 +3,8 @@ from typing import Literal
 import numpy as np
 from numpy.typing import NDArray
 
+from stats_toolbox.typing import Shape
+
 
 class NumpyEngineError(Exception):
     """Error raised by the checks of the numpy engine module."""
@@ -59,33 +61,33 @@ def check_sorted_ascending(arr: NDArray[np.float64], strict: bool = False) -> No
 
 
 def check_shapes(
-    arr_1: NDArray,
-    arr_2: NDArray,
+    shape_1: Shape,
+    shape_2: Shape,
     mode: Literal["strict", "broadcast", "secondary_dims", "first_dim"] = "strict",
 ) -> None:
-    """Check two arrays have compatible shapes"""
+    """Check two array shapes are compatible"""
 
-    if mode == "strict" and arr_1.shape != arr_2.shape:
+    if mode == "strict" and shape_1 != shape_2:
         raise NumpyEngineError(
-            f"Expected arrays of same shapes but got {arr_1.shape} and {arr_2.shape}"
+            f"Expected arrays of same shapes but got {shape_1} and {shape_2}"
         )
 
     if mode == "broadcast":
         try:
-            np.broadcast_shapes(arr_1.shape, arr_2.shape)
+            np.broadcast_shapes(shape_1, shape_2)
         except ValueError:
             raise NumpyEngineError(
-                f"Expected arrays of broadcastable shapes but got {arr_1.shape} and {arr_2.shape}"
+                f"Expected arrays of broadcastable shapes but got {shape_1} and {shape_2}"
             )
 
-    if mode == "secondary_dims" and arr_1.shape[1:] != arr_2.shape[1:]:
+    if mode == "secondary_dims" and shape_1[1:] != shape_2[1:]:
         raise NumpyEngineError(
-            f"Expected arrays of same shape over secondary dimensions, got {arr_1.shape} and {arr_2.shape}"
+            f"Expected arrays of same shape over secondary dimensions, got {shape_1} and {shape_2}"
         )
 
-    if mode == "first_dim" and arr_1.shape[:1] != arr_2.shape[:1]:
+    if mode == "first_dim" and shape_1[:1] != shape_2[:1]:
         raise NumpyEngineError(
-            f"Expected arrays of same size along the first dimension, got {arr_1.shape} and {arr_2.shape}"
+            f"Expected arrays of same size along the first dimension, got {shape_1} and {shape_2}"
         )
 
 

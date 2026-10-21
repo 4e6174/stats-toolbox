@@ -102,7 +102,7 @@ def multi_dim_index_search(
         check_sorted_ascending(grid)
         check_sufficient_size(grid, axis=0, min_size=2)
         if grid.ndim > 1:
-            check_shapes(values, grid, mode="secondary_dims")
+            check_shapes(values.shape, grid.shape, mode="secondary_dims")
 
     # Count the number of grid points inferior to the value to get the index of the segment
     indexes = count_lower_grid_points(values, grid) - 1
@@ -153,7 +153,7 @@ def multi_dim_value_search(
     indexes, single_index_slice = expand_single_slice(indexes, grid)
 
     if make_checks:
-        check_shapes(indexes, grid, mode="secondary_dims")
+        check_shapes(indexes.shape, grid.shape, mode="secondary_dims")
         check_indexes_along_axis(indexes, grid, axis=0)
 
     # Use the indexes along first axis to get the corresponding values
