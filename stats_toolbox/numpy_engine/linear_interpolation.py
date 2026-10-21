@@ -5,6 +5,7 @@ from stats_toolbox.numpy_engine.checks import (
     check_no_nan,
     check_shapes,
     check_sorted_ascending,
+    check_sufficient_size,
 )
 from stats_toolbox.numpy_engine.utils import (
     IndexSearchResults,
@@ -26,6 +27,8 @@ def linear_interpolation(
     if make_checks:
         check_shapes(x_grid, y_grid, mode="strict")
 
+        check_sufficient_size(x_grid, axis=0, min_size=2)
+
         check_no_nan(x)
         check_no_nan(x_grid)
         check_no_nan(y_grid)
@@ -38,7 +41,7 @@ def linear_interpolation(
     # Search the corresponding index of the x values in the grid
     index_search_results: IndexSearchResults = multi_dim_index_search(x, x_grid)
 
-    # Get the lower and upper values in the x grid surrouding each requested value
+    # Get the lower and upper values in the x grid surrounding each requested value
     x_inf = multi_dim_value_search(index_search_results.indexes, x_grid)
     x_sup = multi_dim_value_search(index_search_results.indexes + 1, x_grid)
 
@@ -55,7 +58,7 @@ def linear_interpolation(
         y[index_search_results.outside_values] = fill_outside
 
     if clip_to_bounds:
-        y = np.clip(y, y_grid[0], y_grid[-1])
+        y = np.clip(y, y_grid.min(axis=0), y_grid.max(axis=0))
 
     if clip_to_custom is not None:
         y = np.clip(y, clip_to_custom[0], clip_to_custom[1])

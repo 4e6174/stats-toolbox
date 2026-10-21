@@ -8,7 +8,26 @@ class NumpyEngineError(Exception):
     """Error raised by the checks of the numpy engine module."""
 
 
-def check_no_nan(arr: NDArray[np.float64]) -> None:
+def check_has_axis(arr: NDArray, axis: int) -> None:
+    """Check that an array has the requested axis"""
+    if arr.ndim < axis:
+        raise NumpyEngineError(
+            f"Expected operations along {axis} but got an array with {arr.ndim} dimensions"
+        )
+
+
+def check_sufficient_size(arr: NDArray, axis: int, min_size: int) -> None:
+    """Check that an array has a sufficient size along a given axis"""
+
+    check_has_axis(arr, axis)
+
+    if arr.shape[axis] < min_size:
+        raise NumpyEngineError(
+            f"Expected minimum size {min_size} along axis {axis} but got size {arr.shape[axis]}"
+        )
+
+
+def check_no_nan(arr: NDArray) -> None:
     """Check that an array doesn't contain NaNs"""
 
     nan_mask = np.isnan(arr)
@@ -40,8 +59,8 @@ def check_sorted_ascending(arr: NDArray[np.float64], strict: bool = False) -> No
 
 
 def check_shapes(
-    arr_1: NDArray[np.float64],
-    arr_2: NDArray[np.float64],
+    arr_1: NDArray,
+    arr_2: NDArray,
     mode: Literal["strict", "broadcastable", "secondary_dims"] = "strict",
 ) -> None:
     """Check two arrays have compatible shapes"""
@@ -74,10 +93,7 @@ def check_indexes_along_axis(
     indexes: NDArray[np.int64], arr: NDArray, axis: int
 ) -> None:
     """Check that indexes can be taken along the requested axis"""
-    if arr.ndim < axis:
-        raise NumpyEngineError(
-            f"Expected take along axis {axis} but got an array with {arr.ndim} dimensions"
-        )
+    check_has_axis(arr, axis)
 
     if (indexes >= arr.shape[axis]).any() or (indexes < 0).any():
         raise NumpyEngineError(
