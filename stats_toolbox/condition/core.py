@@ -1,0 +1,122 @@
+from dataclasses import dataclass
+
+import numpy as np
+from numpy.typing import NDArray
+
+from stats_toolbox.core import Distribution
+from stats_toolbox.numpy_engine.checks import check_shapes
+from stats_toolbox.typing import BroadcastableFloat, Density, Probability, Shape, Value
+
+
+@dataclass(frozen=True)
+class Bounds:
+    lower: BroadcastableFloat = -np.inf
+    upper: BroadcastableFloat = np.inf
+
+    def __post_init__(self):
+        # Frozen dataclass: attributes are converted through object.__setattr__
+        object.__setattr__(self, "lower", np.asarray(self.lower, dtype=np.float64))
+        object.__setattr__(self, "upper", np.asarray(self.upper, dtype=np.float64))
+        if not np.all(self.lower < self.upper):
+            raise ValueError("Lower bound must be strictly lesser than upper bound")
+
+
+class BoundedDistribution(Distribution):
+    baseline_distribution: Distribution
+    bounds: Bounds
+
+    def __init__(self, distribution: Distribution, bounds: Bounds):
+        self.baseline_distribution = distribution
+        self.bounds = bounds
+        check_shapes(np.shape(bounds.lower), self.shape, mode="broadcast_to")
+        check_shapes(np.shape(bounds.upper), self.shape, mode="broadcast_to")
+
+    @property
+    def shape(self) -> Shape:
+        return self.baseline_distribution.shape
+
+    def _baseline_cdf_at(self, bound: NDArray, infinite_value: float) -> NDArray:
+        infinite_mask = np.isinf(bound)
+        baseline_cdf = self.baseline_distribution.cdf(np.where(infinite_mask, 0, bound))
+        return np.where(infinite_mask, infinite_value, baseline_cdf)
+
+    @property
+    def lower_cdf(self) -> Probability:
+        return self._baseline_cdf_at(self.bounds.lower, infinite_value=0)
+
+    @property
+    def upper_cdf(self) -> Probability:
+        return self._baseline_cdf_at(self.bounds.upper, infinite_value=1)
+
+
+class TruncatedDistribution(BoundedDistribution):
+    def __init__(self, distribution: Distribution, bounds: Bounds):
+        super().__init__(distribution, bounds)
+        if not np.all(self.mass > 0):
+            raise ValueError(
+                "Baseline distribution has no probability mass within the bounds"
+            )
+
+    @property
+    def mass(self) -> Probability:
+        """Probability mass of the baseline distribution within the bounds"""
+        return self.upper_cdf - self.lower_cdf
+
+    @property
+    def mean(self) -> BroadcastableFloat:
+        raise NotImplementedError(
+            "Mean property is not accessible for Truncated Distribution"
+        )
+
+    @property
+    def var(self) -> BroadcastableFloat:
+        raise NotImplementedError(
+            "Var property is not accessible for Truncated Distribution"
+        )
+
+    def pdf(self, x: Value) -> Density:
+        inside_mask = (x >= self.bounds.lower) & (x <= self.bounds.upper)
+        baseline_pdf = self.baseline_distribution.pdf(x)
+        return np.where(inside_mask, baseline_pdf / self.mass, 0)[()]
+
+    def cdf(self, x: Value) -> Probability:
+        clipped_x = np.clip(x, self.bounds.lower, self.bounds.upper)
+        baseline_cdf = self.baseline_distribution.cdf(clipped_x)
+        return np.clip((baseline_cdf - self.lower_cdf) / self.mass, 0, 1)[()]
+
+    def icdf(self, x: Probability) -> Value:
+        return self.baseline_distribution.icdf(self.lower_cdf + x * self.mass)
+
+
+class CensoredDistribution(BoundedDistribution):
+    @property
+    def mean(self) -> BroadcastableFloat:
+        raise NotImplementedError(
+            "Mean property is not accessible for Censored Distribution"
+        )
+
+    @property
+    def var(self) -> BroadcastableFloat:
+        raise NotImplementedError(
+            "Var property is not accessible for Censored Distribution"
+        )
+
+    def pdf(self, x: Value) -> Density:
+        raise NotImplementedError("PDF is not accessible for Censored Distribution")
+
+    def cdf(self, x: Value) -> Probability:
+        baseline_cdf = self.baseline_distribution.cdf(x)
+        return np.where(
+            x < self.bounds.lower,
+            0,
+            np.where(x >= self.bounds.upper, 1, baseline_cdf),
+        )[()]
+
+    def icdf(self, x: Probability) -> Value:
+        baseline_icdf = self.baseline_distribution.icdf(x)
+        return np.clip(baseline_icdf, self.bounds.lower, self.bounds.upper)[()]
+
+    def sample(self, n: int) -> Value:
+        # Clipping baseline samples avoids relying on the baseline ICDF
+        baseline_samples = self.baseline_distribution.sample(n)
+        return np.clip(baseline_samples, self.bounds.lower, self.bounds.upper)
