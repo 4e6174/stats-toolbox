@@ -43,7 +43,7 @@ class LinearApproxDistribution(Distribution):
         self._var = None
 
     def set_property(self, property: Literal["mean", "var"], value: BroadcastableFloat):
-        check_shapes(value.shape, self.shape, mode="broadcast_to")
+        check_shapes(np.shape(value), self.shape, mode="broadcast_to")
         match property:
             case "mean":
                 self._mean = value
@@ -70,13 +70,13 @@ class LinearApproxDistribution(Distribution):
     def shape(self) -> Shape:
         return self._shape
 
-    @check_attr_set("mean")
     @property
+    @check_attr_set("_mean")
     def mean(self) -> BroadcastableFloat:
         return self._mean
 
-    @check_attr_set("var")
     @property
+    @check_attr_set("_var")
     def var(self) -> BroadcastableFloat:
         return self._var
 
@@ -86,11 +86,11 @@ class LinearApproxDistribution(Distribution):
 
     @check_attr_set("cdf_approx")
     def cdf(self, x: Value) -> Probability:
-        return self.cdf_approx(x, outside="clip")
+        return np.clip(self.cdf_approx(x, outside="extrapolate"), 0, 1)
 
     @check_attr_set("icdf_approx")
     def icdf(self, x: Probability) -> Value:
-        return self.icdf_approx(x, outside="clip")
+        return self.icdf_approx(x, outside="extrapolate")
 
 
 class KDEDistribution(Distribution): ...
