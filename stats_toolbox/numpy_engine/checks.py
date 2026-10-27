@@ -3,6 +3,8 @@ from typing import Literal
 import numpy as np
 from numpy.typing import NDArray
 
+from stats_toolbox.typing import Shape
+
 
 class NumpyEngineError(Exception):
     """Error raised by the checks of the numpy engine module."""
@@ -58,35 +60,48 @@ def check_sorted_ascending(arr: NDArray[np.float64], strict: bool = False) -> No
         )
 
 
+def _broadcast_shapes(shape_1: Shape, shape_2: Shape) -> Shape | None:
+    """Broadcast two shapes together, or return None if they are not broadcastable"""
+    try:
+        return np.broadcast_shapes(shape_1, shape_2)
+    except ValueError:
+        return None
+
+
 def check_shapes(
-    arr_1: NDArray,
-    arr_2: NDArray,
-    mode: Literal["strict", "broadcast", "secondary_dims", "first_dim"] = "strict",
+    shape_1: Shape,
+    shape_2: Shape,
+    mode: Literal["strict", "broadcast_to", "secondary_dims", "first_dim"] = "strict",
 ) -> None:
-    """Check two arrays have compatible shapes"""
+    """Check two array shapes are compatible
 
-    if mode == "strict" and arr_1.shape != arr_2.shape:
-        raise NumpyEngineError(
-            f"Expected arrays of same shapes but got {arr_1.shape} and {arr_2.shape}"
-        )
+    Modes:
+        strict: shapes are identical
+        broadcast_to: shape_1 is broadcastable to shape_2, shape_2 being left unchanged
+        secondary_dims: shapes are identical over all dimensions but the first
+        first_dim: shapes have the same size along the first dimension
+    """
 
-    if mode == "broadcast":
-        try:
-            np.broadcast_shapes(arr_1.shape, arr_2.shape)
-        except ValueError:
+    match mode:
+        case "strict" if shape_1 != shape_2:
             raise NumpyEngineError(
-                f"Expected arrays of broadcastable shapes but got {arr_1.shape} and {arr_2.shape}"
+                f"Expected arrays of same shapes but got {shape_1} and {shape_2}"
             )
 
-    if mode == "secondary_dims" and arr_1.shape[1:] != arr_2.shape[1:]:
-        raise NumpyEngineError(
-            f"Expected arrays of same shape over secondary dimensions, got {arr_1.shape} and {arr_2.shape}"
-        )
+        case "broadcast_to" if _broadcast_shapes(shape_1, shape_2) != tuple(shape_2):
+            raise NumpyEngineError(
+                f"Expected shape {shape_1} to be broadcastable to {shape_2}"
+            )
 
-    if mode == "first_dim" and arr_1.shape[:1] != arr_2.shape[:1]:
-        raise NumpyEngineError(
-            f"Expected arrays of same size along the first dimension, got {arr_1.shape} and {arr_2.shape}"
-        )
+        case "secondary_dims" if shape_1[1:] != shape_2[1:]:
+            raise NumpyEngineError(
+                f"Expected arrays of same shape over secondary dimensions, got {shape_1} and {shape_2}"
+            )
+
+        case "first_dim" if shape_1[:1] != shape_2[:1]:
+            raise NumpyEngineError(
+                f"Expected arrays of same size along the first dimension, got {shape_1} and {shape_2}"
+            )
 
 
 def check_indexes_along_axis(
