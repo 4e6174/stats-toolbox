@@ -1,5 +1,5 @@
 import numpy as np
-from scipy.special import erfinv
+from scipy.special import erf, erfinv
 
 from stats_toolbox import labels
 from stats_toolbox.parametric.core import Parameters, ParametricDistribution
@@ -47,7 +47,7 @@ class Normal(ParametricDistribution):
         )
 
     def cdf(self, x: Value) -> Density:
-        return (1 / 2) * (1 + erfinv((x - self.mean) / (np.sqrt(2 * self.var))))
+        return (1 / 2) * (1 + erf((x - self.mean) / (np.sqrt(2 * self.var))))
 
     def icdf(self, x: Probability) -> Value:
         return self.mean + np.sqrt(2 * self.var) * erfinv(2 * x - 1)
