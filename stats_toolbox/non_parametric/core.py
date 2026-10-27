@@ -23,7 +23,7 @@ def check_attr_set(attr_name):
         @wraps(method)
         def wrapper(self, *args, **kwargs):
             if getattr(self, attr_name, None) is None:
-                raise NotImplementedError(
+                raise AttributeError(
                     "Method or property is not set. Please set with setter methods before use."
                 )
             return method(self, *args, **kwargs)
