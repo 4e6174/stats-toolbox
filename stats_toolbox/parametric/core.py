@@ -41,3 +41,11 @@ def zero_on_negative(method):
         return np.where(x < 0, 0.0, method(self, np.maximum(x, 0)))[()]
 
     return wrapper
+
+
+def non_negative_support(cls):
+    for name in ("pdf", "cdf"):
+        if name not in cls.__dict__:
+            raise TypeError(f"{cls.__name__} must define {name} itself")
+        setattr(cls, name, zero_on_negative(cls.__dict__[name]))
+    return cls

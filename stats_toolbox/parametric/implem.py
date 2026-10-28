@@ -5,11 +5,12 @@ from stats_toolbox import labels
 from stats_toolbox.parametric.core import (
     Parameters,
     ParametricDistribution,
-    zero_on_negative,
+    non_negative_support,
 )
 from stats_toolbox.typing import BroadcastableFloat, Density, Probability, Value
 
 
+@non_negative_support
 class Exponential(ParametricDistribution):
     def __init__(self, mean: BroadcastableFloat):
 
@@ -23,11 +24,9 @@ class Exponential(ParametricDistribution):
     def var(self):
         return self.params.get(labels.MEAN) ** 2
 
-    @zero_on_negative
     def pdf(self, x: Value) -> Density:
         return (1 / self.mean) * np.exp(-x / self.mean)
 
-    @zero_on_negative
     def cdf(self, x: Value) -> Probability:
         return 1 - np.exp(-x / self.mean)
 
