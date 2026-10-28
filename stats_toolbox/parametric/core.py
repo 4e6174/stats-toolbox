@@ -1,7 +1,9 @@
+from functools import wraps
+
 import numpy as np
 
 from stats_toolbox.core import Distribution
-from stats_toolbox.typing import BroadcastableFloat, Shape
+from stats_toolbox.typing import BroadcastableFloat, Shape, Value
 
 
 class Parameters:
@@ -29,3 +31,13 @@ class ParametricDistribution(Distribution):
     @property
     def shape(self) -> Shape:
         return self.params.shape
+
+
+def zero_on_negative(method):
+    @wraps(method)
+    def wrapper(self: ParametricDistribution, x: Value):
+        x = np.asarray(x, dtype=np.float64)
+        x = np.broadcast_to(x, np.broadcast_shapes(x.shape, self.shape))
+        return np.where(x < 0, 0.0, method(self, np.maximum(x, 0)))[()]
+
+    return wrapper
