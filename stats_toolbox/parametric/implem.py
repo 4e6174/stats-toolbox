@@ -2,10 +2,15 @@ import numpy as np
 from scipy.special import erf, erfinv
 
 from stats_toolbox import labels
-from stats_toolbox.parametric.core import Parameters, ParametricDistribution
+from stats_toolbox.parametric.core import (
+    Parameters,
+    ParametricDistribution,
+    non_negative_support,
+)
 from stats_toolbox.typing import BroadcastableFloat, Density, Probability, Value
 
 
+@non_negative_support
 class Exponential(ParametricDistribution):
     def __init__(self, mean: BroadcastableFloat):
 
