@@ -97,7 +97,8 @@ def pdf_to_cf(
     """Characteristic function on grid.t obtained by FFT of a density. Shape (n,m1,...,mN)
 
     Inverse of cf_to_pdf: the integral of the density times exp(itx) is approximated by a Riemann sum.
-    The values are in FFT ordering, as grid.t. Use np.fft.fftshift on both to get increasing frequencies.
+    The values are in FFT ordering, as grid.t. Use np.fft.fftshift on both to get increasing frequencies,
+    with axes=0: without it, the batch axes are shifted too and the elements are silently permuted.
 
     Args:
         pdf (Callable): Density, taking points of shape (n,m1,...,mN) and returning real values of the same
