@@ -2,7 +2,15 @@ from abc import ABC, abstractmethod
 
 import numpy as np
 
-from stats_toolbox.typing import BroadcastableFloat, Density, Probability, Shape, Value
+from stats_toolbox.typing import (
+    BroadcastableFloat,
+    CharacteristicValue,
+    Density,
+    Frequency,
+    Probability,
+    Shape,
+    Value,
+)
 
 
 class Distribution(ABC):
@@ -26,6 +34,10 @@ class Distribution(ABC):
 
     @abstractmethod
     def icdf(self, x: Probability) -> Value: ...
+
+    @abstractmethod
+    def cf(self, t: Frequency) -> CharacteristicValue:
+        """Characteristic function E[exp(itX)], t of shape (...,m1,...,mN)"""
 
     def sample(self, n: int) -> Value:
         size = (n, *self.shape)

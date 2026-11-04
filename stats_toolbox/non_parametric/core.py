@@ -13,7 +13,15 @@ from stats_toolbox.numpy_engine.checks import (
     check_sufficient_size,
 )
 from stats_toolbox.numpy_engine.linear_interpolation import LinearInterpolator
-from stats_toolbox.typing import BroadcastableFloat, Density, Probability, Shape, Value
+from stats_toolbox.typing import (
+    BroadcastableFloat,
+    CharacteristicValue,
+    Density,
+    Frequency,
+    Probability,
+    Shape,
+    Value,
+)
 
 
 def check_attr_set(attr_name):
@@ -37,6 +45,7 @@ class LinearApproxDistribution(Distribution):
     pdf_approx: LinearInterpolator | None
     cdf_approx: LinearInterpolator | None
     icdf_approx: LinearInterpolator | None
+    cf_approx: LinearInterpolator | None
     _mean: BroadcastableFloat | None
     _var: BroadcastableFloat | None
     _shape: Shape
@@ -46,6 +55,7 @@ class LinearApproxDistribution(Distribution):
         self.pdf_approx = None
         self.cdf_approx = None
         self.icdf_approx = None
+        self.cf_approx = None
         self._mean = None
         self._var = None
 
@@ -59,9 +69,9 @@ class LinearApproxDistribution(Distribution):
 
     def set_method(
         self,
-        method: Literal["pdf", "cdf", "icdf"],
-        x_grid: Value | Probability,
-        y_grid: Value | Density | Probability,
+        method: Literal["pdf", "cdf", "icdf", "cf"],
+        x_grid: Value | Probability | Frequency,
+        y_grid: Value | Density | Probability | CharacteristicValue,
     ):
         check_shapes(np.asarray(y_grid).shape[1:], self.shape, mode="strict")
 
@@ -72,6 +82,8 @@ class LinearApproxDistribution(Distribution):
                 self.cdf_approx = LinearInterpolator(x_grid, y_grid)
             case "icdf":
                 self.icdf_approx = LinearInterpolator(x_grid, y_grid)
+            case "cf":
+                self.cf_approx = LinearInterpolator(x_grid, y_grid)
 
     @property
     def shape(self) -> Shape:
@@ -98,6 +110,11 @@ class LinearApproxDistribution(Distribution):
     @check_attr_set("icdf_approx")
     def icdf(self, x: Probability) -> Value:
         return self.icdf_approx(x, outside="extrapolate")
+
+    @check_attr_set("cf_approx")
+    def cf(self, t: Frequency) -> CharacteristicValue:
+        # The characteristic function vanishes at infinity for a distribution with a density
+        return self.cf_approx(t, outside="fill", fill_value=0)
 
 
 class KDEDistribution(Distribution):
@@ -164,6 +181,13 @@ class KDEDistribution(Distribution):
 
     def icdf(self, x: Probability) -> Value:
         raise NotImplementedError("ICDF is not accessible for KDE distributions")
+
+    def cf(self, t: Frequency) -> CharacteristicValue:
+        # Gaussian kernel contributes a gaussian factor, the samples an empirical characteristic function
+        t = np.asarray(t, dtype=np.float64)
+        samples = np.moveaxis(self.samples, 0, -1)  # (m1,...,mN,n_samples)
+        empirical_cf = np.exp(1j * t[..., np.newaxis] * samples).mean(axis=-1)
+        return (np.exp(-((self.kernel_std * t) ** 2) / 2) * empirical_cf)[()]
 
     def sample(self, n: int) -> Value:
         # Pick a random observed sample for each element, then add the kernel noise

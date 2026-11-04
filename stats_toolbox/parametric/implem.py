@@ -7,7 +7,14 @@ from stats_toolbox.parametric.core import (
     ParametricDistribution,
     non_negative_support,
 )
-from stats_toolbox.typing import BroadcastableFloat, Density, Probability, Value
+from stats_toolbox.typing import (
+    BroadcastableFloat,
+    CharacteristicValue,
+    Density,
+    Frequency,
+    Probability,
+    Value,
+)
 
 
 @non_negative_support
@@ -33,6 +40,9 @@ class Exponential(ParametricDistribution):
     def icdf(self, x: Probability) -> Value:
         return -np.log(1 - x) * self.mean
 
+    def cf(self, t: Frequency) -> CharacteristicValue:
+        return (1 / (1 - 1j * self.mean * t))[()]
+
 
 class Normal(ParametricDistribution):
     def __init__(self, mean: BroadcastableFloat, std: BroadcastableFloat):
@@ -56,3 +66,6 @@ class Normal(ParametricDistribution):
 
     def icdf(self, x: Probability) -> Value:
         return self.mean + np.sqrt(2 * self.var) * erfinv(2 * x - 1)
+
+    def cf(self, t: Frequency) -> CharacteristicValue:
+        return np.exp(1j * self.mean * t - self.var * t**2 / 2)[()]

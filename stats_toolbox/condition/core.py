@@ -5,7 +5,15 @@ from numpy.typing import NDArray
 
 from stats_toolbox.core import Distribution
 from stats_toolbox.numpy_engine.checks import check_shapes
-from stats_toolbox.typing import BroadcastableFloat, Density, Probability, Shape, Value
+from stats_toolbox.typing import (
+    BroadcastableFloat,
+    CharacteristicValue,
+    Density,
+    Frequency,
+    Probability,
+    Shape,
+    Value,
+)
 
 
 @dataclass(frozen=True)
@@ -47,6 +55,11 @@ class BoundedDistribution(Distribution):
     @property
     def upper_cdf(self) -> Probability:
         return self._baseline_cdf_at(self.bounds.upper, infinite_value=1)
+
+    def cf(self, t: Frequency) -> CharacteristicValue:
+        raise NotImplementedError(
+            "Characteristic function is not accessible for Truncated and Censored Distributions"
+        )
 
 
 class TruncatedDistribution(BoundedDistribution):
