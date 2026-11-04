@@ -1,0 +1,58 @@
+import numpy as np
+from numpy.typing import NDArray
+
+from stats_toolbox.numpy_engine.fourier import FourierGrid, cf_to_pdf, pdf_to_cf
+
+
+def _check_batch_axis(ndim: int, axis: int) -> int:
+    """Normalize axis, and check that it is a batch axis (not the grid axis 0)"""
+    if not -ndim <= axis < ndim:
+        raise ValueError(
+            f"Axis {axis} is out of bounds for an array of dimension {ndim}"
+        )
+    axis = axis % ndim
+    if axis == 0:
+        raise ValueError(
+            "Axis 0 is the grid axis: the convolution must be done along a batch axis"
+        )
+    return axis
+
+
+def convolve_cf_values(cf_values: NDArray, axis: int = -1) -> NDArray:
+    """Characteristic function of a sum of independent variables: product of the cf along a batch axis.
+
+    Args:
+        cf_values (NDArray): Values of the cf of each variable on the same frequency grid. Shape (n,...),
+            axis 0 being the grid axis
+        axis (int): Batch axis indexing the variables to sum. Cannot be the grid axis 0. The axis is removed
+            from the result.
+    """
+    cf_values = np.asarray(cf_values)
+    axis = _check_batch_axis(cf_values.ndim, axis)
+    return np.prod(cf_values, axis=axis)
+
+
+def convolve_pdf_values(
+    pdf_values: NDArray, grid: FourierGrid, axis: int = -1
+) -> NDArray:
+    """Density of a sum of independent variables, from the densities of each variable sampled on a common grid.
+
+    The densities are mapped to characteristic functions (pdf_to_cf), multiplied, and mapped back (cf_to_pdf).
+    The result is expressed on grid.x and is not clipped: values can be slightly negative.
+
+    No parameter is chosen here. The grid must be set by the caller, so that:
+    - the densities are negligible outside the grid, as they are truncated by pdf_to_cf;
+    - the grid covers the support of the sum, otherwise the mass wraps around from one edge to the other;
+    - dx is small enough for the cf of every variable to vanish at the Nyquist frequency.
+
+    Args:
+        pdf_values (NDArray): Values of the density of each variable on grid.x. Shape (n,...), axis 0 being
+            the grid axis
+        grid (FourierGrid): Common grid of the densities and of the result
+        axis (int): Batch axis indexing the variables to sum. Cannot be the grid axis 0. The axis is removed
+            from the result.
+    """
+    pdf_values = np.asarray(pdf_values)
+    axis = _check_batch_axis(pdf_values.ndim, axis)
+    cf_values = pdf_to_cf(pdf_values, grid)
+    return cf_to_pdf(convolve_cf_values(cf_values, axis=axis), grid)

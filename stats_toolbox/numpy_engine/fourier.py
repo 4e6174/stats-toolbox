@@ -1,4 +1,3 @@
-from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -61,61 +60,58 @@ class FourierGrid:
         return 2 * np.pi * freq / self.dx
 
 
-def cf_to_pdf(
-    cf: Callable[[NDArray], NDArray],
-    grid: FourierGrid,
-    batch_shape: tuple[int, ...] = (),
-) -> NDArray:
-    """Density on grid.x obtained by FFT inversion of a characteristic function. Shape (n,m1,...,mN)
+def _prepare(
+    values: NDArray, grid: FourierGrid
+) -> tuple[NDArray, NDArray, NDArray, NDArray]:
+    """Validate values against grid, and return (values, t, x0, dx) with batch axes aligned for broadcasting"""
+    values = np.asarray(values)
+    if values.ndim < 1 or values.shape[0] != grid.n:
+        raise ValueError(
+            f"Values must have {grid.n} points on axis 0, got shape {values.shape}"
+        )
+    try:
+        target_shape = np.broadcast_shapes(grid.batch_shape, values.shape[1:])
+    except ValueError as e:
+        raise ValueError(
+            f"Batch shape {values.shape[1:]} of the values is not compatible with the one of the grid "
+            f"{grid.batch_shape}"
+        ) from e
+    batch_ndim = len(target_shape)
+    return (
+        _expand_to_batch(values, batch_ndim, has_grid_axis=True),
+        _expand_to_batch(grid.t, batch_ndim, has_grid_axis=True),
+        _expand_to_batch(grid.x0, batch_ndim, has_grid_axis=False),
+        _expand_to_batch(grid.dx, batch_ndim, has_grid_axis=False),
+    )
+
+
+def cf_to_pdf(cf_values: NDArray, grid: FourierGrid) -> NDArray:
+    """Density on grid.x obtained by FFT inversion of characteristic function values. Shape (n,m1,...,mN)
 
     The inversion is a Riemann sum of the inversion formula, and is not clipped: values can be slightly negative.
 
     Args:
-        cf (Callable): Characteristic function, taking frequencies of shape (n,m1,...,mN) and returning
-            complex values of the same shape after broadcasting
+        cf_values (NDArray): Values of the characteristic function on grid.t, in FFT ordering. Shape (n,m1,...,mN),
+            axis 0 being the grid axis. The batch axes (m1,...,mN) are broadcast against those of the grid.
         grid (FourierGrid): Grid of the x values on which the density is computed
-        batch_shape (tuple[int, ...]): Shape (m1,...,mN) of the distribution, to compute a batch of densities
-            on a grid shared by all elements. The frequencies given to cf are then reshaped to (n,1,...,1).
-            Combined with the batch shape of the grid by broadcasting.
     """
-    target_shape = np.broadcast_shapes(grid.batch_shape, batch_shape)
-    batch_ndim = len(target_shape)
-
-    t = _expand_to_batch(grid.t, batch_ndim, has_grid_axis=True)
-    x0 = _expand_to_batch(grid.x0, batch_ndim, has_grid_axis=False)
-    dx = _expand_to_batch(grid.dx, batch_ndim, has_grid_axis=False)
-
-    phi = cf(t)
+    phi, t, x0, dx = _prepare(cf_values, grid)
     return np.fft.fft(phi * np.exp(-1j * t * x0), axis=0).real / (grid.n * dx)
 
 
-def pdf_to_cf(
-    pdf: Callable[[NDArray], NDArray],
-    grid: FourierGrid,
-    batch_shape: tuple[int, ...] = (),
-) -> NDArray:
-    """Characteristic function on grid.t obtained by FFT of a density. Shape (n,m1,...,mN)
+def pdf_to_cf(pdf_values: NDArray, grid: FourierGrid) -> NDArray:
+    """Characteristic function on grid.t obtained by FFT of density values. Shape (n,m1,...,mN)
 
     Inverse of cf_to_pdf: the integral of the density times exp(itx) is approximated by a Riemann sum.
     The values are in FFT ordering, as grid.t. Use np.fft.fftshift on both to get increasing frequencies,
     with axes=0: without it, the batch axes are shifted too and the elements are silently permuted.
 
     Args:
-        pdf (Callable): Density, taking points of shape (n,m1,...,mN) and returning real values of the same
-            shape after broadcasting. Its mass must be contained in the grid, as it is truncated outside.
+        pdf_values (NDArray): Values of the density on grid.x. Shape (n,m1,...,mN), axis 0 being the grid axis.
+            The batch axes (m1,...,mN) are broadcast against those of the grid. The mass of the density must be
+            contained in the grid, as it is truncated outside.
         grid (FourierGrid): Grid of the x values on which the density is evaluated
-        batch_shape (tuple[int, ...]): Shape (m1,...,mN) of the distribution, to compute a batch of
-            characteristic functions on a grid shared by all elements. The points given to pdf are then reshaped
-            to (n,1,...,1). Combined with the batch shape of the grid by broadcasting.
     """
-    target_shape = np.broadcast_shapes(grid.batch_shape, batch_shape)
-    batch_ndim = len(target_shape)
-
-    x = _expand_to_batch(grid.x, batch_ndim, has_grid_axis=True)
-    t = _expand_to_batch(grid.t, batch_ndim, has_grid_axis=True)
-    x0 = _expand_to_batch(grid.x0, batch_ndim, has_grid_axis=False)
-    dx = _expand_to_batch(grid.dx, batch_ndim, has_grid_axis=False)
-
-    f = pdf(x)
+    f, t, x0, dx = _prepare(pdf_values, grid)
     # ifft carries a 1/n factor, with the opposite sign of the exponent compared to cf_to_pdf
     return np.fft.ifft(f, axis=0) * grid.n * dx * np.exp(1j * t * x0)
