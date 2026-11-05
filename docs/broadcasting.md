@@ -28,7 +28,7 @@ This is the same convention as `scipy.stats`. It has no special cases:
 - The output always contains at least `dist.shape`, even when `x` is a scalar.
 - Axes of `x` on the left of `dist.shape` are kept in front of the output.
 - Axes of `x` facing an axis of `dist.shape` must have the same size, or size 1.
-- Incompatible shapes raise a `ValueError` that names both shapes.
+- Incompatible shapes raise a `BroadcastError` (a subclass of `ValueError`, from `stats_toolbox.numpy_engine.checks`) that names both shapes.
 - The result is an `ndarray`, except for a scalar `x` on a distribution of shape `()`, which gives a numpy scalar.
 
 ## 3. Cheat sheet
@@ -158,7 +158,7 @@ The three elements are **independent copies** of the baseline, each truncated by
 
 | Symptom | Likely cause |
 |---|---|
-| `ValueError` naming the shape of `x` and the shape of the distribution | `x` of shape `(n,)` on a distribution of shape `(m,)` with `n != m`: add `x[:, None]` |
+| `BroadcastError` naming the shape of `x` and the shape of the distribution | `x` of shape `(n,)` on a distribution of shape `(m,)` with `n != m`: add `x[:, None]` |
 | Output of shape `(m,)` instead of `(n, m)` | `n == m`, so `x` was read as one point per distribution |
 | Output with `dist.shape` for a scalar input | Expected: the output always contains `dist.shape` |
 | `ValueError` when changing a parameter | Parameters can change, the distribution shape cannot |
