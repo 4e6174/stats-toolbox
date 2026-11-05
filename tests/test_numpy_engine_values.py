@@ -1,4 +1,5 @@
-"""Values computed by the numpy engine: search results, interpolation and NaN propagation.
+"""Values computed by the numpy engine: search results, interpolation, NaN propagation, Fourier transforms
+and convolution.
 
 Accepted and refused shapes are checked in test_numpy_engine_shapes.py.
 """
@@ -6,6 +7,11 @@ Accepted and refused shapes are checked in test_numpy_engine_shapes.py.
 import numpy as np
 import pytest
 
+from stats_toolbox.numpy_engine.convolution import (
+    convolve_cf_values,
+    convolve_pdf_values,
+)
+from stats_toolbox.numpy_engine.fourier import FourierGrid, cf_to_pdf, pdf_to_cf
 from stats_toolbox.numpy_engine.linear_interpolation import LinearInterpolator
 from stats_toolbox.numpy_engine.utils import (
     count_lower_grid_points,
@@ -77,3 +83,77 @@ def test_interpolator_propagates_nan(x_grid, n_values, outside):
     res = _affine_interpolator(x_grid)(x, outside=outside, fill_value=0.0)
     assert np.isnan(res[0, 1])
     assert np.isnan(res).sum() == 1
+
+
+# Fourier transforms and convolution, checked on normal distributions. The grid [-20, 20) with step 0.1 covers
+# the mass and makes the cf vanish at the Nyquist frequency: the errors are at machine precision.
+
+MEANS = np.array([-1.0, 0.0, 2.0])
+SCALES = np.array([0.5, 1.0, 1.5])
+GRIDS = [
+    FourierGrid(-20.0, 0.1, 400),
+    FourierGrid(MEANS - 20.0, 0.1, 400),
+]  # shared, per element
+
+
+def _normal_pdf(x, mean, scale):
+    return np.exp(-0.5 * ((x - mean) / scale) ** 2) / (scale * np.sqrt(2 * np.pi))
+
+
+def _normal_cf(t, mean, scale):
+    return np.exp(1j * t * mean - 0.5 * (scale * t) ** 2)
+
+
+def _on_batch(a, grid):
+    """Add the batch axis of the 3 normals to a grid array (n,), if the grid has none"""
+    return a if grid.batch_shape else a[:, None]
+
+
+@pytest.mark.parametrize("grid", GRIDS, ids=["shared", "per_element"])
+def test_fourier_on_normal_distributions(grid):
+    """cf_to_pdf and pdf_to_cf recover the density and the cf of normals, and are inverse of each other."""
+    x, t = _on_batch(grid.x, grid), _on_batch(grid.t, grid)
+    pdf, cf = _normal_pdf(x, MEANS, SCALES), _normal_cf(t, MEANS, SCALES)
+    np.testing.assert_allclose(cf_to_pdf(cf, grid), pdf, atol=1e-10)
+    np.testing.assert_allclose(pdf_to_cf(pdf, grid), cf, atol=1e-10)
+    np.testing.assert_allclose(cf_to_pdf(pdf_to_cf(pdf, grid), grid), pdf, atol=1e-12)
+
+
+def test_convolve_cf_values_is_the_product():
+    """The cf of a sum is the product of the cf along the chosen axis, here the one of the normal of summed
+    means and variances."""
+    cf = _normal_cf(GRIDS[0].t[:, None], MEANS, SCALES)
+    expected = _normal_cf(GRIDS[0].t, MEANS.sum(), np.sqrt((SCALES**2).sum()))
+    np.testing.assert_allclose(convolve_cf_values(cf), expected, atol=1e-12)
+    np.testing.assert_allclose(
+        convolve_cf_values(cf[:, None, :2], axis=2), cf[:, None, 0] * cf[:, None, 1]
+    )
+
+
+def test_convolve_pdf_values_of_normals():
+    """The convolution of normal densities is the normal density of summed means and variances."""
+    grid = GRIDS[0]
+    pdf = _normal_pdf(grid.x[:, None], MEANS, SCALES)
+    expected = _normal_pdf(grid.x, MEANS.sum(), np.sqrt((SCALES**2).sum()))
+    np.testing.assert_allclose(convolve_pdf_values(pdf, grid), expected, atol=1e-10)
+
+
+def test_convolve_pdf_values_per_element_grid():
+    """With a grid per element, each element sums its own normals on its own grid. The batch of the grid is aligned
+    on the right, so the variables axis must be on its left: values (n, 2, 3)."""
+    grid = FourierGrid(np.array([-20.0, -18.0, -16.0]), 0.1, 400)  # covers the sums
+    means = np.array([[0.0, 2.0, -1.0], [1.0, 3.0, 4.0]])
+    pdf = _normal_pdf(grid.x[:, None, :], means, 1.0)
+    expected = _normal_pdf(grid.x, means.sum(axis=0), np.sqrt(2.0))
+    np.testing.assert_allclose(
+        convolve_pdf_values(pdf, grid, axis=1), expected, atol=1e-10
+    )
+
+
+def test_convolve_pdf_values_per_element_grid_with_trailing_variables():
+    """Values (n, 3, 2) summed on the last axis take a grid of batch (3, 1): the summed axis has size 1 in the grid."""
+    grid = FourierGrid(np.array([[-20.0], [-18.0], [-16.0]]), 0.1, 400)  # (400, 3, 1)
+    means = np.array([[0.0, 1.0], [2.0, 3.0], [-1.0, 4.0]])
+    pdf = _normal_pdf(grid.x, means, 1.0)  # (400, 3, 2)
+    expected = _normal_pdf(grid.x[:, :, 0], means.sum(axis=1), np.sqrt(2.0))
+    np.testing.assert_allclose(convolve_pdf_values(pdf, grid), expected, atol=1e-10)

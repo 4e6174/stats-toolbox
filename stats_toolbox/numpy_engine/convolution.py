@@ -26,6 +26,20 @@ def _check_batch_axis(ndim: int, axis: int) -> int:
     return axis
 
 
+def _grid_without_axis(grid: FourierGrid, ndim: int, axis: int) -> FourierGrid:
+    """Grid of the sum: the summed axis is removed from the batch of the grid, aligned on the right of the values.
+    The grid must be the same for all the summed variables."""
+
+    def drop(a: NDArray) -> NDArray:
+        if a.ndim < ndim - axis:  # the batch of the grid does not reach the summed axis
+            return a
+        if a.shape[axis - ndim] != 1:
+            raise ValueError("All the summed variables must share the same grid")
+        return np.squeeze(a, axis=axis - ndim)
+
+    return FourierGrid(drop(grid.x0), drop(grid.dx), grid.n)
+
+
 def convolve_cf_values(cf_values: NDArray, axis: int = -1) -> NDArray:
     """Characteristic function of a sum of independent variables: product of the cf along a batch axis.
 
@@ -56,11 +70,14 @@ def convolve_pdf_values(
     Args:
         pdf_values (NDArray): Values of the density of each variable on grid.x. Shape (n,...), axis 0 being
             the grid axis
-        grid (FourierGrid): Common grid of the densities and of the result
+        grid (FourierGrid): Common grid of the densities and of the result. Its batch is aligned on the right of the
+            batch of the values, summed axis included, where it must have size 1 (or be absent): all the variables
+            share the same grid. For example, values (n,3,4) summed on axis -1 take a grid of batch (3,1).
         axis (int): Batch axis indexing the variables to sum. Cannot be the grid axis 0. The axis is removed
             from the result.
     """
     pdf_values = np.asarray(pdf_values)
     axis = _check_batch_axis(pdf_values.ndim, axis)
     cf_values = pdf_to_cf(pdf_values, grid)
-    return cf_to_pdf(convolve_cf_values(cf_values, axis=axis), grid)
+    summed = convolve_cf_values(cf_values, axis=axis)
+    return cf_to_pdf(summed, _grid_without_axis(grid, pdf_values.ndim, axis))
