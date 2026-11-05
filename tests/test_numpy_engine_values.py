@@ -1,7 +1,6 @@
 """Values computed by the numpy engine: search results, interpolation and NaN propagation.
 
 Accepted and refused shapes are checked in test_numpy_engine_shapes.py.
-References are to specs-broadcasting.md, sections 7 and 9.13.
 """
 
 import numpy as np

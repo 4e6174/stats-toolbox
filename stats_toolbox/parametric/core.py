@@ -5,7 +5,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from stats_toolbox.core import Distribution
-from stats_toolbox.typing import BroadcastableFloat, Shape
+from stats_toolbox.typing import BroadcastableFloat, Density, Probability, Shape, Value
 
 
 def _broadcast_params_shape(params: dict[str, NDArray]) -> Shape:
@@ -69,18 +69,18 @@ class ParametricDistribution(Distribution):
 
     @property
     @abstractmethod
-    def _mean(self) -> NDArray[np.float64]:
+    def _mean(self) -> BroadcastableFloat:
         """Mean, broadcastable to self.shape"""
 
     @property
     @abstractmethod
-    def _var(self) -> NDArray[np.float64]:
+    def _var(self) -> BroadcastableFloat:
         """Variance, broadcastable to self.shape"""
 
 
 def zero_on_negative(method):
     @wraps(method)
-    def wrapper(self: ParametricDistribution, x: NDArray[np.float64]):
+    def wrapper(self: ParametricDistribution, x: Value) -> Density | Probability:
         # x is already broadcast to the output shape by Distribution._evaluate
         return np.where(x < 0, 0.0, method(self, np.maximum(x, 0)))
 

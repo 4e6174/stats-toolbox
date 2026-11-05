@@ -1,5 +1,4 @@
 import numpy as np
-from numpy.typing import NDArray
 from scipy.special import erf, erfinv
 
 from stats_toolbox import labels
@@ -25,11 +24,11 @@ class Exponential(ParametricDistribution):
         self.params = Parameters({labels.MEAN: mean})
 
     @property
-    def _mean(self) -> NDArray[np.float64]:
+    def _mean(self) -> BroadcastableFloat:
         return self.params.get(labels.MEAN)
 
     @property
-    def _var(self) -> NDArray[np.float64]:
+    def _var(self) -> BroadcastableFloat:
         return self.params.get(labels.MEAN) ** 2
 
     def _pdf(self, x: Value) -> Density:
@@ -50,11 +49,11 @@ class Normal(ParametricDistribution):
         self.params = Parameters({labels.MEAN: mean, labels.STD: std})
 
     @property
-    def _mean(self) -> NDArray[np.float64]:
+    def _mean(self) -> BroadcastableFloat:
         return self.params.get(labels.MEAN)
 
     @property
-    def _var(self) -> NDArray[np.float64]:
+    def _var(self) -> BroadcastableFloat:
         return self.params.get(labels.STD) ** 2
 
     def _pdf(self, x: Value) -> Density:

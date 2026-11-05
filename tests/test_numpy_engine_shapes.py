@@ -1,7 +1,8 @@
-"""Shape contract of the numpy engine without single slices: accepted and refused shapes.
+"""Shape contract of the numpy engine: accepted and refused shapes.
 
-No computed value is checked here, see test_numpy_engine_values.py.
-References are to specs-broadcasting.md, sections 7 and 9.13.
+The axis of the points is never guessed: a 1D grid accepts values of any shape, a grid (n_grid, m1, ..., mN)
+requires values of shape exactly (n_values, m1, ..., mN). No computed value is checked here, see
+test_numpy_engine_values.py.
 """
 
 import numpy as np

@@ -198,7 +198,7 @@ X_KINDS = ["scalar", "one", "shape", "n+shape", "n+ones", "k+n+ones", "one+shape
 
 
 def x_shape_of(kind: str, shape: tuple) -> tuple:
-    """Shapes of x of the test matrix (spec section 9.1)"""
+    """Shapes of x evaluated on a distribution of shape `shape`, from the kinds of X_KINDS"""
     ones = (1,) * len(shape)
     return {
         "scalar": (),

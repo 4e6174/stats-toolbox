@@ -67,16 +67,16 @@ class Distribution(ABC):
         return res[()]
 
     @abstractmethod
-    def _pdf(self, x: NDArray[np.float64]) -> NDArray: ...
+    def _pdf(self, x: Value) -> Density: ...
 
     @abstractmethod
-    def _cdf(self, x: NDArray[np.float64]) -> NDArray: ...
+    def _cdf(self, x: Value) -> Probability: ...
 
     @abstractmethod
-    def _icdf(self, x: NDArray[np.float64]) -> NDArray: ...
+    def _icdf(self, x: Probability) -> Value: ...
 
     @abstractmethod
-    def _cf(self, t: NDArray[np.float64]) -> NDArray:
+    def _cf(self, t: Frequency) -> CharacteristicValue:
         """Characteristic function, complex128 output"""
 
     def sample(self, n: int) -> Value:

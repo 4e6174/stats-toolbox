@@ -1,7 +1,6 @@
 """Values computed by the distributions: element-wise correctness of the broadcast evaluations.
 
 Output shapes are checked in test_distribution_shapes.py.
-References are to specs-broadcasting.md, section 9.
 """
 
 import numpy as np
@@ -24,7 +23,7 @@ from stats_toolbox.condition.core import (
 from stats_toolbox.non_parametric.core import LinearApproxDistribution
 from stats_toolbox.parametric.implem import Exponential, Normal
 
-# 2. res[i, j] is element j evaluated at x[i, j]
+# res[i, j] is element j evaluated at x[i, j]
 
 
 @pytest.mark.parametrize("points", ["per_element", "shared"])
@@ -44,7 +43,7 @@ def test_values_match_isolated_elements(built: Built, points: str):
             )
 
 
-# 3. LinearApprox on a fine grid is consistent with the distribution it discretizes
+# LinearApprox on a fine grid is consistent with the distribution it discretizes
 
 # Interpolation error dx^2 / 8 * max|f"|: about 2e-3 for the pdf with std 0.5 on the shared grid (dx = 0.075)
 LINEAR_TOLERANCE = {"pdf": 5e-3, "cdf": 2e-3, "icdf": 2e-3, "cf": 2e-3}
@@ -71,7 +70,7 @@ def test_linear_approx_matches_normal(shape, x_kind, per_element_grid):
         )
 
 
-# 4. With matching sizes, x is read as one point per element (I2)
+# With matching sizes, x is read as one point per element
 
 
 def test_size_coincidence_is_one_point_per_element():
@@ -82,7 +81,7 @@ def test_size_coincidence_is_one_point_per_element():
         np.testing.assert_allclose(res[j], Normal(float(j), 1.0).pdf(x[j]))
 
 
-# 8. Bounds
+# Bounds of truncated and censored distributions
 
 
 def test_bounds_enlarge_batched_baseline():
@@ -108,7 +107,7 @@ def test_enlarged_samples_are_independent(cls):
     assert abs(np.corrcoef(samples[:, 0], samples[:, 1])[0, 1]) < 0.05
 
 
-# 9. Parameters
+# Parameters, mean and var
 
 
 def test_parametric_mean_and_var_are_broadcast():
@@ -139,7 +138,7 @@ def test_linear_approx_set_method_from_lists():
     np.testing.assert_allclose(dist.cdf(0.5), [0.25, 0.1])
 
 
-# NaN in x propagates (section 8)
+# NaN in x propagates
 
 
 @pytest.mark.parametrize(

@@ -1,7 +1,7 @@
 """Broadcasting rule of the distributions: output shapes, output types and shape errors.
 
-No computed value is checked here, see test_distribution_values.py.
-References are to specs-broadcasting.md, section 9.
+The public methods broadcast their argument with the distribution shape following numpy rules, see
+docs/broadcasting.md. No computed value is checked here, see test_distribution_values.py.
 """
 
 import numpy as np
@@ -19,7 +19,7 @@ from stats_toolbox.numpy_engine.checks import BroadcastError, NumpyEngineError
 from stats_toolbox.parametric.core import Parameters
 from stats_toolbox.parametric.implem import Exponential, Normal
 
-# 1. Shape matrix (I1)
+# Output shape is np.broadcast_shapes(x.shape, dist.shape)
 
 
 @pytest.mark.parametrize("x_kind", X_KINDS)
@@ -33,7 +33,7 @@ def test_shape_matrix(built: Built, x_kind: str):
         assert np.shape(res) == out, (method, x_shape)
 
 
-# 4. The output shape never depends on a coincidence of sizes (I2)
+# The output shape never depends on a coincidence of sizes
 
 
 def test_size_coincidence_is_one_point_per_element():
@@ -43,7 +43,7 @@ def test_size_coincidence_is_one_point_per_element():
         dist.pdf(np.zeros(5))
 
 
-# 5. Errors (I5)
+# Incompatible shapes
 
 
 def test_incompatible_shapes_raise(built: Built):
@@ -57,7 +57,7 @@ def test_incompatible_shapes_raise(built: Built):
         assert str(built.shape) in str(info.value)
 
 
-# 6. Scalars (I4)
+# Scalar output for a scalar x on a distribution of shape ()
 
 
 def test_scalar_output():
@@ -75,7 +75,7 @@ def test_scalar_output_all_classes(built: Built):
         assert np.isscalar(getattr(built.dist, method)(0.5)), method
 
 
-# 7. dtype (I3)
+# Output dtypes
 
 
 def test_dtypes(built: Built):
@@ -86,7 +86,7 @@ def test_dtypes(built: Built):
         assert res.dtype == expected, method
 
 
-# 8. Bounds
+# Bounds of truncated and censored distributions
 
 
 def test_truncated_linear_approx_with_bounds_of_shape_1():
@@ -133,7 +133,7 @@ def test_censored_enlarged_kde_cannot_sample():
     assert CensoredDistribution(kde, Bounds(-1.0, 1.0)).sample(10).shape == (10,)
 
 
-# 9. Parameters (I6, I8)
+# Parameters, mean and var
 
 
 def test_parameters_accept_lists_and_ints():
@@ -202,7 +202,7 @@ def test_parametric_mean_and_var_are_read_only(dist):
         assert not value.flags.writeable
 
 
-# 10. Sampling (I7)
+# Sampling
 
 
 def test_sample_shape(built: Built):
@@ -210,7 +210,7 @@ def test_sample_shape(built: Built):
     assert built.dist.sample(7).shape == (7, *built.shape)
 
 
-# 11. x is never modified
+# x is never modified
 
 
 def test_read_only_input(built: Built):
@@ -224,7 +224,7 @@ def test_read_only_input(built: Built):
         np.testing.assert_array_equal(x, before)
 
 
-# 12. Edge cases
+# Edge cases
 
 
 def test_empty_input(built: Built):
