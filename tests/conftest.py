@@ -26,7 +26,7 @@ ALL_METHODS = ("pdf", "cdf", "icdf", "cf")
 LEADING_AXIS_PARAMS = {"samples"}
 
 
-def _linear_approx(params: dict, per_element_grid: bool) -> LinearApproxDistribution:
+def linear_approx(params: dict, per_element_grid: bool) -> LinearApproxDistribution:
     """Discretization of a Normal distribution, on a grid shared by all elements or on a grid per element"""
     normal = Normal(params["mean"], params["std"])
     shape = normal.shape
@@ -65,19 +65,16 @@ class Case:
     factory: Callable[[dict], Distribution]
     make_params: Callable[[np.random.Generator, tuple], dict]
     methods: tuple[str, ...]
-    # Uses LinearInterpolator: leading axes and empty inputs depend on the engine (lots 3 and 4)
-    linear_engine: bool = False
-    per_element_grid: bool = False
 
 
-def _normal_params(rng, shape):
+def normal_params(rng, shape):
     return {
         "mean": np.asarray(rng.normal(size=shape)),
         "std": np.asarray(rng.uniform(0.5, 1.5, size=shape)),
     }
 
 
-def _bounds_params(rng, shape):
+def bounds_params(rng, shape):
     return {
         "lower": np.asarray(rng.uniform(-2, 0, size=shape)),
         "upper": np.asarray(rng.uniform(0.5, 3, size=shape)),
@@ -88,7 +85,7 @@ CASES = [
     Case(
         "normal",
         lambda p: Normal(p["mean"], p["std"]),
-        _normal_params,
+        normal_params,
         ALL_METHODS,
     ),
     Case(
@@ -108,42 +105,38 @@ CASES = [
     ),
     Case(
         "linear_shared_grid",
-        lambda p: _linear_approx(p, per_element_grid=False),
-        _normal_params,
+        lambda p: linear_approx(p, per_element_grid=False),
+        normal_params,
         ALL_METHODS,
-        linear_engine=True,
     ),
     Case(
         "linear_per_element_grid",
-        lambda p: _linear_approx(p, per_element_grid=True),
-        _normal_params,
+        lambda p: linear_approx(p, per_element_grid=True),
+        normal_params,
         ALL_METHODS,
-        linear_engine=True,
-        per_element_grid=True,
     ),
     Case(
         "truncated_normal",
         lambda p: TruncatedDistribution(
             Normal(p["mean"], p["std"]), Bounds(p["mean"] - 1, p["mean"] + 2)
         ),
-        _normal_params,
+        normal_params,
         ("pdf", "cdf", "icdf"),
     ),
     Case(
         "truncated_linear",
         lambda p: TruncatedDistribution(
-            _linear_approx(p, per_element_grid=False), Bounds(-1.0, 2.0)
+            linear_approx(p, per_element_grid=False), Bounds(-1.0, 2.0)
         ),
-        _normal_params,
+        normal_params,
         ("pdf", "cdf", "icdf"),
-        linear_engine=True,
     ),
     Case(
         "censored_normal",
         lambda p: CensoredDistribution(
             Normal(p["mean"], p["std"]), Bounds(p["mean"] - 1, p["mean"] + 1)
         ),
-        _normal_params,
+        normal_params,
         ("cdf", "icdf"),
     ),
     # Bounds enlarge a scalar baseline to the shape of the distribution
@@ -152,7 +145,7 @@ CASES = [
         lambda p: TruncatedDistribution(
             Normal(0.5, 1.2), Bounds(p["lower"], p["upper"])
         ),
-        _bounds_params,
+        bounds_params,
         ("pdf", "cdf", "icdf"),
     ),
     Case(
@@ -160,7 +153,7 @@ CASES = [
         lambda p: CensoredDistribution(
             Normal(0.5, 1.2), Bounds(p["lower"], p["upper"])
         ),
-        _bounds_params,
+        bounds_params,
         ("cdf", "icdf"),
     ),
 ]

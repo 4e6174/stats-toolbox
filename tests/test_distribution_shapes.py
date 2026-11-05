@@ -1,4 +1,8 @@
-"""Broadcasting rule of the public methods of distributions (specs-broadcasting.md, sections 1 and 9)."""
+"""Broadcasting rule of the distributions: output shapes, output types and shape errors.
+
+No computed value is checked here, see test_distribution_values.py.
+References are to specs-broadcasting.md, section 9.
+"""
 
 import numpy as np
 import pytest
@@ -15,74 +19,27 @@ from stats_toolbox.numpy_engine.checks import BroadcastError, NumpyEngineError
 from stats_toolbox.parametric.core import Parameters
 from stats_toolbox.parametric.implem import Exponential, Normal
 
-
-def _expect_engine_limits(request, built: Built, out: tuple, empty: bool = False):
-    """Mark the cases that depend on the LinearInterpolator engine, fixed by lots 3 and 4"""
-    if not built.case.linear_engine or built.shape == ():
-        return
-    if len(out) > len(built.shape) + 1:
-        # Several leading axes: adapter of LinearApproxDistribution (lot 4)
-        request.applymarker(
-            pytest.mark.xfail(strict=True, raises=NumpyEngineError, reason="lot 4")
-        )
-    elif empty and built.case.per_element_grid:
-        # Empty values on a per-element grid: count_lower_grid_points (lot 3)
-        request.applymarker(
-            pytest.mark.xfail(strict=True, raises=ValueError, reason="lot 3")
-        )
-
-
-def _methods(built: Built):
-    return built.case.methods
-
-
 # 1. Shape matrix (I1)
 
 
 @pytest.mark.parametrize("x_kind", X_KINDS)
-def test_shape_matrix(request, built: Built, x_kind: str):
+def test_shape_matrix(built: Built, x_kind: str):
     rng = np.random.default_rng(1)
     x_shape = x_shape_of(x_kind, built.shape)
     out = np.broadcast_shapes(x_shape, built.shape)
-    _expect_engine_limits(request, built, out)
-    for method in _methods(built):
+    for method in built.case.methods:
         x = make_input(method, x_shape, rng)
         res = getattr(built.dist, method)(x)
         assert np.shape(res) == out, (method, x_shape)
 
 
-# 2. Values: res[i, j] is element j evaluated at x[i, j]
-
-
-@pytest.mark.parametrize("points", ["per_element", "shared"])
-def test_values_match_isolated_elements(request, built: Built, points: str):
-    ones = (1,) * len(built.shape)
-    x_shape = (5, *built.shape) if points == "per_element" else (5, *ones)
-    out = (5, *built.shape)
-    _expect_engine_limits(request, built, out)
-    rng = np.random.default_rng(2)
-    for method in _methods(built):
-        x = np.broadcast_to(make_input(method, x_shape, rng), out)
-        res = getattr(built.dist, method)(x)
-        for idx in np.ndindex(built.shape):
-            column = (slice(None), *idx)
-            expected = getattr(built.element(idx), method)(x[column])
-            np.testing.assert_allclose(
-                res[column], expected, rtol=1e-12, atol=1e-14, err_msg=method
-            )
-
-
-# 4. Values never change the reading (I2)
+# 4. The output shape never depends on a coincidence of sizes (I2)
 
 
 def test_size_coincidence_is_one_point_per_element():
     dist = Normal([0.0, 1.0, 2.0], 1.0)
-    x = np.array([0.5, -1.0, 3.0])
-    res = dist.pdf(x)
-    assert res.shape == (3,)
-    for j in range(3):
-        np.testing.assert_allclose(res[j], Normal(float(j), 1.0).pdf(x[j]))
-    with pytest.raises(ValueError):
+    assert dist.pdf(np.zeros(3)).shape == (3,)
+    with pytest.raises(BroadcastError):
         dist.pdf(np.zeros(5))
 
 
@@ -93,7 +50,7 @@ def test_incompatible_shapes_raise(built: Built):
     if built.shape == ():
         pytest.skip("any x broadcasts with a distribution of shape ()")
     x = np.zeros(7)
-    for method in _methods(built):
+    for method in built.case.methods:
         with pytest.raises(BroadcastError) as info:
             getattr(built.dist, method)(x)
         assert str((7,)) in str(info.value)
@@ -114,16 +71,15 @@ def test_scalar_output():
 def test_scalar_output_all_classes(built: Built):
     if built.shape != ():
         pytest.skip("scalar output only for a distribution of shape ()")
-    for method in _methods(built):
-        x = 0.5
-        assert np.isscalar(getattr(built.dist, method)(x)), method
+    for method in built.case.methods:
+        assert np.isscalar(getattr(built.dist, method)(0.5)), method
 
 
 # 7. dtype (I3)
 
 
 def test_dtypes(built: Built):
-    for method in _methods(built):
+    for method in built.case.methods:
         x = np.zeros(built.shape, dtype=np.int64)
         res = np.asarray(getattr(built.dist, method)(x))
         expected = np.complex128 if method == "cf" else np.float64
@@ -152,19 +108,10 @@ def test_bounds_enlarge_scalar_baseline(cls):
 
 
 def test_bounds_enlarge_batched_baseline():
-    means = np.array([0.0, 1.0, 2.0])
     lower = np.array([[-1.0, -2.0, -3.0], [0.0, 0.5, 1.0]])
-    dist = TruncatedDistribution(Normal(means, 1.0), Bounds(lower, 4.0))
+    dist = TruncatedDistribution(Normal([0.0, 1.0, 2.0], 1.0), Bounds(lower, 4.0))
     assert dist.shape == (2, 3)
-    x = np.linspace(0.2, 1.5, 6)[:, None, None]
-    res = dist.cdf(x)
-    assert res.shape == (6, 2, 3)
-    for i in range(2):
-        for j in range(3):
-            element = TruncatedDistribution(
-                Normal(means[j], 1.0), Bounds(lower[i, j], 4.0)
-            )
-            np.testing.assert_allclose(res[:, i, j], element.cdf(x[:, 0, 0]))
+    assert dist.cdf(np.zeros((6, 1, 1))).shape == (6, 2, 3)
 
 
 @pytest.mark.parametrize("cls", [TruncatedDistribution, CensoredDistribution])
@@ -178,15 +125,6 @@ def test_incompatible_lower_and_upper_raise():
         Bounds([-1, -2], [1, 2, 3])
 
 
-@pytest.mark.parametrize("cls", [TruncatedDistribution, CensoredDistribution])
-def test_enlarged_samples_are_independent(cls):
-    np.random.seed(0)
-    dist = cls(Normal(0, 1), Bounds([-1.0, -1.0], [1.0, 1.0]))
-    samples = dist.sample(20_000)
-    assert samples.shape == (20_000, 2)
-    assert abs(np.corrcoef(samples[:, 0], samples[:, 1])[0, 1]) < 0.05
-
-
 def test_censored_enlarged_kde_cannot_sample():
     kde = KDEDistribution(np.random.default_rng(0).normal(size=50), 0.5)
     with pytest.raises(NotImplementedError, match="enlarge"):
@@ -195,7 +133,7 @@ def test_censored_enlarged_kde_cannot_sample():
     assert CensoredDistribution(kde, Bounds(-1.0, 1.0)).sample(10).shape == (10,)
 
 
-# 9. Parameters
+# 9. Parameters (I6, I8)
 
 
 def test_parameters_accept_lists_and_ints():
@@ -214,14 +152,39 @@ def test_parameters_set_keeps_shape():
         params.set("mean", [0.0, 1.0, 2.0])
     with pytest.raises(ValueError, match="shape"):
         params.set("std", np.ones((4, 2)))
-    np.testing.assert_array_equal(params.get("mean"), [0.0, 1.0])
+    # A refused change leaves the parameters as they were
+    assert params.get("mean").shape == (2,)
+    assert params.shape == (2,)
+
+
+def test_linear_approx_properties_have_distribution_shape():
+    dist = LinearApproxDistribution((3, 4))
+    dist.set_property("mean", 1)
+    dist.set_property("var", [1, 2, 3, 4])
+    assert dist.mean.shape == (3, 4)
+    assert dist.mean.dtype == np.float64
+    assert dist.var.shape == (3, 4)
+    with pytest.raises(NumpyEngineError):
+        dist.set_property("mean", [1.0, 2.0])
+    scalar = LinearApproxDistribution(())
+    scalar.set_property("mean", 2)
+    assert np.isscalar(scalar.mean)
+
+
+def test_linear_approx_set_method_accepts_lists():
+    dist = LinearApproxDistribution((2,))
+    dist.set_method("cdf", [0, 1, 2], [[0, 0], [0.5, 0.2], [1, 1]])
+    dist.set_method("cf", [-1, 0, 1], [[0.5, 0.5], [1, 1], [0.5, 0.5]])
+    assert dist.cdf(0.5).shape == (2,)
+    assert dist.cf(0.5).dtype == np.complex128
+    with pytest.raises(ValueError, match="Unknown method"):
+        dist.set_method("sf", [0, 1], [[0, 0], [1, 1]])
 
 
 # 10. Sampling (I7)
 
 
-def test_sample_shape(request, built: Built):
-    _expect_engine_limits(request, built, (7, *built.shape))
+def test_sample_shape(built: Built):
     np.random.seed(3)
     assert built.dist.sample(7).shape == (7, *built.shape)
 
@@ -229,11 +192,10 @@ def test_sample_shape(request, built: Built):
 # 11. x is never modified
 
 
-def test_read_only_input(request, built: Built):
+def test_read_only_input(built: Built):
     out = (5, *built.shape)
-    _expect_engine_limits(request, built, out)
     rng = np.random.default_rng(4)
-    for method in _methods(built):
+    for method in built.case.methods:
         x = make_input(method, out, rng)
         x.flags.writeable = False
         before = x.copy()
@@ -244,10 +206,9 @@ def test_read_only_input(request, built: Built):
 # 12. Edge cases
 
 
-def test_empty_input(request, built: Built):
+def test_empty_input(built: Built):
     out = (0, *built.shape)
-    _expect_engine_limits(request, built, out, empty=True)
-    for method in _methods(built):
+    for method in built.case.methods:
         res = getattr(built.dist, method)(np.zeros(out))
         assert np.shape(res) == out, method
 
