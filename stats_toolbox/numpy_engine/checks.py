@@ -10,6 +10,38 @@ class NumpyEngineError(Exception):
     """Error raised by the checks of the numpy engine module."""
 
 
+class BroadcastError(ValueError):
+    """Error raised when an input cannot be broadcast with the shape of a distribution."""
+
+
+def broadcast_with_shape(
+    shape_x: Shape,
+    shape_dist: Shape,
+    x_label: str = "x",
+    dist_label: str = "distribution",
+) -> Shape:
+    """Broadcast the shape of an input with the shape of a distribution, following numpy rules.
+
+    Args:
+        shape_x (Shape): Shape of the input
+        shape_dist (Shape): Shape of the distribution
+        x_label (str): Name of the input, used in the error message
+        dist_label (str): Name of the distribution, used in the error message
+
+    Returns:
+        Shape: Broadcast shape
+
+    Raises:
+        BroadcastError: The shapes are not broadcastable
+    """
+    try:
+        return np.broadcast_shapes(shape_x, shape_dist)
+    except ValueError as error:
+        raise BroadcastError(
+            f"Cannot broadcast {x_label} of shape {tuple(shape_x)} with {dist_label} of shape {tuple(shape_dist)}"
+        ) from error
+
+
 def check_has_axis(arr: NDArray, axis: int) -> None:
     """Check that an array has the requested axis"""
     if arr.ndim <= axis:

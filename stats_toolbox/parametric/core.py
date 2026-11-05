@@ -1,28 +1,47 @@
 from functools import wraps
 
 import numpy as np
+from numpy.typing import NDArray
 
 from stats_toolbox.core import Distribution
-from stats_toolbox.typing import BroadcastableFloat, Shape, Value
+from stats_toolbox.typing import BroadcastableFloat, Shape
+
+
+def _broadcast_params_shape(params: dict[str, NDArray]) -> Shape:
+    return np.broadcast_shapes(*(param.shape for param in params.values()))
 
 
 class Parameters:
-    _params: dict[str, BroadcastableFloat]
+    """Parameters of a distribution, converted to float64 and broadcast together.
 
-    @property
-    def shape(self):
-        return np.broadcast_shapes(
-            *(np.asarray(param).shape for param in self._params.values())
-        )
+    The shape is fixed at construction: values can change, the shape cannot.
+    """
+
+    _params: dict[str, NDArray[np.float64]]
+    _shape: Shape
 
     def __init__(self, params_dict: dict[str, BroadcastableFloat]):
-        self._params = params_dict
+        self._params = {
+            name: np.asarray(value, dtype=np.float64)
+            for name, value in params_dict.items()
+        }
+        self._shape = _broadcast_params_shape(self._params)
 
-    def get(self, name: str) -> BroadcastableFloat:
+    @property
+    def shape(self) -> Shape:
+        return self._shape
+
+    def get(self, name: str) -> NDArray[np.float64]:
         return self._params.get(name)
 
     def set(self, name: str, value: BroadcastableFloat):
-        self._params[name] = value
+        params = {**self._params, name: np.asarray(value, dtype=np.float64)}
+        shape = _broadcast_params_shape(params)
+        if shape != self._shape:
+            raise ValueError(
+                f"Cannot change the shape of the parameters from {self._shape} to {shape}: build a new distribution instead"
+            )
+        self._params = params
 
 
 class ParametricDistribution(Distribution):
@@ -35,16 +54,15 @@ class ParametricDistribution(Distribution):
 
 def zero_on_negative(method):
     @wraps(method)
-    def wrapper(self: ParametricDistribution, x: Value):
-        x = np.asarray(x, dtype=np.float64)
-        x = np.broadcast_to(x, np.broadcast_shapes(x.shape, self.shape))
-        return np.where(x < 0, 0.0, method(self, np.maximum(x, 0)))[()]
+    def wrapper(self: ParametricDistribution, x: NDArray[np.float64]):
+        # x is already broadcast to the output shape by Distribution._evaluate
+        return np.where(x < 0, 0.0, method(self, np.maximum(x, 0)))
 
     return wrapper
 
 
 def non_negative_support(cls):
-    for name in ("pdf", "cdf"):
+    for name in ("_pdf", "_cdf"):
         if name not in cls.__dict__:
             raise TypeError(f"{cls.__name__} must define {name} itself")
         setattr(cls, name, zero_on_negative(cls.__dict__[name]))

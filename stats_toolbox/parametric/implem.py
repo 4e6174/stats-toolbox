@@ -31,17 +31,17 @@ class Exponential(ParametricDistribution):
     def var(self):
         return self.params.get(labels.MEAN) ** 2
 
-    def pdf(self, x: Value) -> Density:
+    def _pdf(self, x: Value) -> Density:
         return (1 / self.mean) * np.exp(-x / self.mean)
 
-    def cdf(self, x: Value) -> Probability:
+    def _cdf(self, x: Value) -> Probability:
         return 1 - np.exp(-x / self.mean)
 
-    def icdf(self, x: Probability) -> Value:
+    def _icdf(self, x: Probability) -> Value:
         return -np.log(1 - x) * self.mean
 
-    def cf(self, t: Frequency) -> CharacteristicValue:
-        return (1 / (1 - 1j * self.mean * t))[()]
+    def _cf(self, t: Frequency) -> CharacteristicValue:
+        return 1 / (1 - 1j * self.mean * t)
 
 
 class Normal(ParametricDistribution):
@@ -56,16 +56,16 @@ class Normal(ParametricDistribution):
     def var(self) -> BroadcastableFloat:
         return self.params.get(labels.STD) ** 2
 
-    def pdf(self, x: Value) -> Density:
+    def _pdf(self, x: Value) -> Density:
         return (1 / np.sqrt(2 * np.pi * self.var)) * np.exp(
             -((x - self.mean) ** 2) / (2 * self.var)
         )
 
-    def cdf(self, x: Value) -> Probability:
+    def _cdf(self, x: Value) -> Probability:
         return (1 / 2) * (1 + erf((x - self.mean) / (np.sqrt(2 * self.var))))
 
-    def icdf(self, x: Probability) -> Value:
+    def _icdf(self, x: Probability) -> Value:
         return self.mean + np.sqrt(2 * self.var) * erfinv(2 * x - 1)
 
-    def cf(self, t: Frequency) -> CharacteristicValue:
-        return np.exp(1j * self.mean * t - self.var * t**2 / 2)[()]
+    def _cf(self, t: Frequency) -> CharacteristicValue:
+        return np.exp(1j * self.mean * t - self.var * t**2 / 2)

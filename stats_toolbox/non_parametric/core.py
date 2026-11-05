@@ -100,19 +100,19 @@ class LinearApproxDistribution(Distribution):
         return self._var
 
     @check_attr_set("pdf_approx")
-    def pdf(self, x: Value) -> Density:
+    def _pdf(self, x: Value) -> Density:
         return self.pdf_approx(x, outside="fill", fill_value=0)
 
     @check_attr_set("cdf_approx")
-    def cdf(self, x: Value) -> Probability:
+    def _cdf(self, x: Value) -> Probability:
         return np.clip(self.cdf_approx(x, outside="extrapolate"), 0, 1)
 
     @check_attr_set("icdf_approx")
-    def icdf(self, x: Probability) -> Value:
+    def _icdf(self, x: Probability) -> Value:
         return self.icdf_approx(x, outside="extrapolate")
 
     @check_attr_set("cf_approx")
-    def cf(self, t: Frequency) -> CharacteristicValue:
+    def _cf(self, t: Frequency) -> CharacteristicValue:
         # The characteristic function vanishes at infinity for a distribution with a density
         return self.cf_approx(t, outside="fill", fill_value=0)
 
@@ -168,26 +168,25 @@ class KDEDistribution(Distribution):
         self, x: Value, kernel: Callable[[NDArray], NDArray]
     ) -> NDArray:
         """Average of the standardized kernel over the samples, added as a last dimension"""
-        x = np.asarray(x, dtype=np.float64)[..., np.newaxis]  # (...,m1,...,mN,1)
+        x = x[..., np.newaxis]  # (...,m1,...,mN,1)
         samples = np.moveaxis(self.samples, 0, -1)  # (m1,...,mN,n_samples)
         kernel_std = self.kernel_std[..., np.newaxis]  # (m1,...,mN,1)
         return kernel((x - samples) / kernel_std).mean(axis=-1)
 
-    def pdf(self, x: Value) -> Density:
-        return (self._kernel_average(x, self._gaussian_pdf) / self.kernel_std)[()]
+    def _pdf(self, x: Value) -> Density:
+        return self._kernel_average(x, self._gaussian_pdf) / self.kernel_std
 
-    def cdf(self, x: Value) -> Probability:
-        return self._kernel_average(x, self._gaussian_cdf)[()]
+    def _cdf(self, x: Value) -> Probability:
+        return self._kernel_average(x, self._gaussian_cdf)
 
-    def icdf(self, x: Probability) -> Value:
+    def _icdf(self, x: Probability) -> Value:
         raise NotImplementedError("ICDF is not accessible for KDE distributions")
 
-    def cf(self, t: Frequency) -> CharacteristicValue:
+    def _cf(self, t: Frequency) -> CharacteristicValue:
         # Gaussian kernel contributes a gaussian factor, the samples an empirical characteristic function
-        t = np.asarray(t, dtype=np.float64)
         samples = np.moveaxis(self.samples, 0, -1)  # (m1,...,mN,n_samples)
         empirical_cf = np.exp(1j * t[..., np.newaxis] * samples).mean(axis=-1)
-        return (np.exp(-((self.kernel_std * t) ** 2) / 2) * empirical_cf)[()]
+        return np.exp(-((self.kernel_std * t) ** 2) / 2) * empirical_cf
 
     def sample(self, n: int) -> Value:
         # Pick a random observed sample for each element, then add the kernel noise
