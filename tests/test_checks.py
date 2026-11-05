@@ -14,10 +14,12 @@ from stats_toolbox.numpy_engine.checks import BroadcastError, broadcast_with_sha
     ],
 )
 def test_broadcast_with_shape(shape_x, shape_dist, expected):
+    """broadcast_with_shape returns the numpy broadcast shape of compatible shapes."""
     assert broadcast_with_shape(shape_x, shape_dist) == expected
 
 
 def test_broadcast_error_names_both_shapes():
+    """Incompatible shapes raise a BroadcastError, subclass of ValueError, naming both shapes."""
     with pytest.raises(BroadcastError) as info:
         broadcast_with_shape((5,), (3,))
     assert (
@@ -28,6 +30,7 @@ def test_broadcast_error_names_both_shapes():
 
 
 def test_broadcast_error_custom_labels():
+    """The labels of the error message can be customized."""
     with pytest.raises(
         BroadcastError, match="bounds of shape \\(2,\\) with baseline of shape \\(3,\\)"
     ):

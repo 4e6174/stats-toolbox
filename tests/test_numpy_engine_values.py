@@ -32,6 +32,7 @@ def _affine_interpolator(x_grid):
 
 
 def test_index_search_values():
+    """Each value gets the index of its segment in its own column, and values beyond the grid are flagged outside."""
     values = np.array([[2.3, 4.5, 1.5], [1.7, 3.4, 11.5]])
     results = multi_dim_index_search(values, GRID_3)
     np.testing.assert_array_equal(results.indexes, [[2, 2, 0], [1, 1, 9]])
@@ -42,6 +43,7 @@ def test_index_search_values():
 
 @pytest.mark.parametrize("n_values", [2, 50])
 def test_count_lower_grid_points_both_strategies(n_values):
+    """Both counting strategies (direct comparison and merged sort) give the brute-force count."""
     # Few values: direct comparison, many values: merged sort
     values = _values((n_values, 3))
     expected = (GRID_3[None] < values[:, None]).sum(axis=1)
@@ -53,12 +55,14 @@ def test_count_lower_grid_points_both_strategies(n_values):
 
 @pytest.mark.parametrize("x_grid", [GRID_1D, GRID_3], ids=["shared", "per_element"])
 def test_interpolator_is_exact_on_affine_functions(x_grid):
+    """The interpolation of an affine function is exact, with a shared or a per-element x grid."""
     x = _values((5, 3))
     np.testing.assert_allclose(_affine_interpolator(x_grid)(x), 2 * x + OFFSETS)
 
 
 @pytest.mark.parametrize("shape", [(), (5,), (5, 3)])
 def test_interpolator_on_1d_grids(shape):
+    """1D grids interpolate values of any shape exactly."""
     x = _values(shape)
     np.testing.assert_allclose(LinearInterpolator(GRID_1D, 2 * GRID_1D)(x), 2 * x)
 
@@ -67,6 +71,7 @@ def test_interpolator_on_1d_grids(shape):
 @pytest.mark.parametrize("n_values", [2, 50])
 @pytest.mark.parametrize("x_grid", [GRID_1D, GRID_3], ids=["shared", "per_element"])
 def test_interpolator_propagates_nan(x_grid, n_values, outside):
+    """A NaN in x gives a NaN at the same position only, for every outside mode and both counting strategies."""
     x = _values((n_values, 3))
     x[0, 1] = np.nan
     res = _affine_interpolator(x_grid)(x, outside=outside, fill_value=0.0)

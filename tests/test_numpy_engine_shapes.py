@@ -37,6 +37,7 @@ def _indexes(shape):
 
 @pytest.mark.parametrize("shape", SHAPES_ON_1D_GRID)
 def test_search_on_1d_grid_accepts_any_shape(shape):
+    """On a 1D grid, the index and value searches accept values of any shape and keep it."""
     results = multi_dim_index_search(_values(shape), GRID_1D)
     assert results.indexes.shape == shape
     assert results.outside_values.shape == shape
@@ -45,6 +46,7 @@ def test_search_on_1d_grid_accepts_any_shape(shape):
 
 @pytest.mark.parametrize("shape", ACCEPTED_ON_GRID_3)
 def test_search_on_batched_grid_accepts_points_axis(shape):
+    """On a grid (n_grid, 3), the searches accept values (n_values, 3), including n_values = 0 or 1."""
     results = multi_dim_index_search(_values(shape), GRID_3)
     assert results.indexes.shape == shape
     assert results.outside_values.shape == shape
@@ -54,6 +56,7 @@ def test_search_on_batched_grid_accepts_points_axis(shape):
 @pytest.mark.parametrize("make_checks", [False, True])
 @pytest.mark.parametrize("shape", REFUSED_ON_GRID_3)
 def test_search_on_batched_grid_refuses_other_shapes(shape, make_checks):
+    """On a grid (n_grid, 3), any other shape of values raises, even with make_checks=False."""
     with pytest.raises(NumpyEngineError):
         multi_dim_index_search(_values(shape), GRID_3, make_checks=make_checks)
     with pytest.raises(NumpyEngineError):
@@ -61,6 +64,7 @@ def test_search_on_batched_grid_refuses_other_shapes(shape, make_checks):
 
 
 def test_count_lower_grid_points_empty_values():
+    """Counting on a per-element grid with no values gives an empty int64 array."""
     res = count_lower_grid_points(np.zeros((0, 3)), GRID_3)
     assert res.shape == (0, 3)
     assert res.dtype == np.int64
@@ -72,6 +76,7 @@ def test_count_lower_grid_points_empty_values():
 @pytest.mark.parametrize("make_checks", [False, True])
 @pytest.mark.parametrize("x_grid", [GRID_1D, GRID_3], ids=["shared", "per_element"])
 def test_interpolator_on_batched_y_grid(x_grid, make_checks):
+    """With a y grid (n_grid, 3), x must have the shape (n_values, 3), even when the x grid is shared."""
     interpolator = LinearInterpolator(x_grid, GRID_3, make_checks=make_checks)
     for shape in ACCEPTED_ON_GRID_3:
         assert interpolator(_values(shape)).shape == shape
@@ -83,5 +88,6 @@ def test_interpolator_on_batched_y_grid(x_grid, make_checks):
 
 @pytest.mark.parametrize("shape", SHAPES_ON_1D_GRID)
 def test_interpolator_on_1d_grids_accepts_any_shape(shape):
+    """With 1D grids, the interpolator accepts x of any shape and keeps it."""
     interpolator = LinearInterpolator(GRID_1D, 2 * GRID_1D)
     assert np.shape(interpolator(_values(shape))) == shape
