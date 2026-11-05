@@ -1,3 +1,9 @@
+"""Piecewise linear interpolation on grids.
+
+Convention of the numpy engine, different from the broadcasting rule of the distributions: axis 0 is the axis
+of the grid points, and the following axes (m1,...,mN) are batch axes. See stats_toolbox.numpy_engine.utils.
+"""
+
 from typing import Literal
 
 import numpy as np
@@ -11,7 +17,7 @@ from stats_toolbox.numpy_engine.checks import (
 )
 from stats_toolbox.numpy_engine.utils import (
     IndexSearchResults,
-    expand_single_slice,
+    check_values_match_grid,
     multi_dim_index_search,
     multi_dim_value_search,
 )
@@ -25,7 +31,11 @@ class LinearInterpolator:
         x_grid (NDArray[np.float64]): Grid of x values, sorted along the first dimension. Shape (n_grid,m1,m2,...,mN),
             or (n_grid,) to share the same grid for all elements of y_grid
         y_grid (NDArray[np.float64]): Grid of y values. Shape (n_grid,m1,m2,...,mN)
-        make_checks (bool): Perform health checks for NaNs, shapes and sorting before operations
+        make_checks (bool): Perform health checks for NaNs, shapes and sorting of the grids at initialization
+
+    Evaluation: if y_grid has secondary dimensions, x must have the shape (n_values,m1,m2,...,mN), even when the
+    x grid is shared (write x[None] for a single point per element). Otherwise x can have any shape. The shape of x
+    is always checked, whatever make_checks. NaN values in x propagate to the output.
     """
 
     def __init__(
@@ -65,19 +75,10 @@ class LinearInterpolator:
         fill_value: float = np.nan,
     ) -> NDArray[np.float64] | np.float64:
 
-        x = np.asarray(x)
-        if x.ndim == 0 and self.y_grid.ndim > 1:
-            # Scalar evaluated at the same point for every secondary dimension of y
-            x = np.broadcast_to(x, self.y_grid.shape[1:])
+        x = np.asarray(x, dtype=np.float64)
 
-        if self.make_checks:
-            check_no_nan(x)
-            if self.y_grid.ndim > 1:
-                check_shapes(
-                    expand_single_slice(x, self.y_grid)[0].shape,
-                    self.y_grid.shape,
-                    mode="secondary_dims",
-                )
+        # Cheap check, always performed: the y grid sets the shape of x, even with a shared x grid
+        check_values_match_grid(x, self.y_grid)
 
         # Restrict x values to the bounds of the grid, to get the extreme y values outside
         if outside == "clip":
