@@ -22,7 +22,7 @@ from stats_toolbox.condition.core import (
     TruncatedDistribution,
 )
 from stats_toolbox.non_parametric.core import LinearApproxDistribution
-from stats_toolbox.parametric.implem import Normal
+from stats_toolbox.parametric.implem import Exponential, Normal
 
 # 2. res[i, j] is element j evaluated at x[i, j]
 
@@ -109,6 +109,22 @@ def test_enlarged_samples_are_independent(cls):
 
 
 # 9. Parameters
+
+
+def test_parametric_mean_and_var_are_broadcast():
+    normal = Normal(0.5, [1.0, 2.0, 3.0])
+    np.testing.assert_array_equal(normal.mean, [0.5, 0.5, 0.5])
+    np.testing.assert_array_equal(normal.var, [1.0, 4.0, 9.0])
+    exponential = Exponential([1.0, 2.0])
+    np.testing.assert_array_equal(exponential.mean, [1.0, 2.0])
+    np.testing.assert_array_equal(exponential.var, [1.0, 4.0])
+
+
+def test_parameters_set_updates_mean_and_values():
+    normal = Normal([0.0, 1.0], 1.0)
+    normal.params.set("mean", [2.0, 3.0])
+    np.testing.assert_array_equal(normal.mean, [2.0, 3.0])
+    np.testing.assert_allclose(normal.cdf([2.0, 3.0]), [0.5, 0.5])
 
 
 def test_linear_approx_properties_are_broadcast():

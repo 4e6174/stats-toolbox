@@ -1,3 +1,4 @@
+from abc import abstractmethod
 from functools import wraps
 
 import numpy as np
@@ -45,11 +46,36 @@ class Parameters:
 
 
 class ParametricDistribution(Distribution):
+    """Distribution defined by parameters, whose shape is the broadcast shape of the parameters.
+
+    Subclasses define _mean and _var from the parameters, with any shape broadcastable to the distribution shape.
+    """
+
     params: Parameters
 
     @property
     def shape(self) -> Shape:
         return self.params.shape
+
+    @property
+    def mean(self) -> BroadcastableFloat:
+        """Mean of each element. Shape self.shape, read-only: copy before modifying"""
+        return np.broadcast_to(self._mean, self.shape)[()]
+
+    @property
+    def var(self) -> BroadcastableFloat:
+        """Variance of each element. Shape self.shape, read-only: copy before modifying"""
+        return np.broadcast_to(self._var, self.shape)[()]
+
+    @property
+    @abstractmethod
+    def _mean(self) -> NDArray[np.float64]:
+        """Mean, broadcastable to self.shape"""
+
+    @property
+    @abstractmethod
+    def _var(self) -> NDArray[np.float64]:
+        """Variance, broadcastable to self.shape"""
 
 
 def zero_on_negative(method):

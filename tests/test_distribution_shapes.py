@@ -181,6 +181,27 @@ def test_linear_approx_set_method_accepts_lists():
         dist.set_method("sf", [0, 1], [[0, 0], [1, 1]])
 
 
+def test_mean_and_var_have_distribution_shape(built: Built):
+    for name in ("mean", "var"):
+        try:
+            value = getattr(built.dist, name)
+        except NotImplementedError:
+            continue
+        assert np.shape(value) == built.shape, name
+        assert np.asarray(value).dtype == np.float64, name
+        if built.shape == ():
+            assert np.isscalar(value), name
+
+
+@pytest.mark.parametrize(
+    "dist", [Normal(0.0, [1.0, 2.0, 3.0]), Exponential(np.ones((3, 1)) * [1.0, 2.0])]
+)
+def test_parametric_mean_and_var_are_read_only(dist):
+    for value in (dist.mean, dist.var):
+        assert value.shape == dist.shape
+        assert not value.flags.writeable
+
+
 # 10. Sampling (I7)
 
 

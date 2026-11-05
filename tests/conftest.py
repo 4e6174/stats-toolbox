@@ -56,6 +56,8 @@ def linear_approx(params: dict, per_element_grid: bool) -> LinearApproxDistribut
     t_x = per_element(t_grid) if per_element_grid else t_grid
     dist.set_method("icdf", p_x, normal.icdf(as_points(p_grid)))
     dist.set_method("cf", t_x, normal.cf(as_points(t_grid)))
+    dist.set_property("mean", params["mean"])
+    dist.set_property("var", params["std"] ** 2)
     return dist
 
 
