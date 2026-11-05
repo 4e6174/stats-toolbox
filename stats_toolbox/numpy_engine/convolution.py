@@ -1,3 +1,11 @@
+"""Convolution of independent variables, from densities or characteristic functions sampled on a grid.
+
+Convention of the numpy engine, different from the broadcasting rule of the distributions: axis 0 is the axis
+of the grid points, and the following axes (m1,...,mN) are batch axes. To feed these functions from a
+distribution, evaluate it on a grid with len(dist.shape) unit axes on the right, for example
+dist.cf(grid.t.reshape(grid.t.shape + (1,) * len(dist.shape))).
+"""
+
 import numpy as np
 from numpy.typing import NDArray
 

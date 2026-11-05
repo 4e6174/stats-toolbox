@@ -1,3 +1,13 @@
+"""Search tools on grids sorted along their first axis.
+
+Convention of the numpy engine, different from the broadcasting rule of the distributions: axis 0 is the axis
+of the grid points, and the following axes (m1,...,mN) are batch axes. The axis of the points is never guessed
+from a coincidence of shapes:
+- a 1D grid (n_grid,) is shared by all values, which can have any shape, scalars included;
+- a grid (n_grid,m1,...,mN) requires values of shape exactly (n_values,m1,...,mN). For a single point per
+  element, the caller writes values[None].
+"""
+
 from dataclasses import dataclass
 
 import numpy as np
@@ -12,14 +22,11 @@ from stats_toolbox.numpy_engine.checks import (
 )
 
 
-def expand_single_slice(values: NDArray, grid: NDArray) -> tuple[NDArray, bool]:
-    """Add a first axis to values if they are a single slice of the grid (shape (m1,m2,...,mN)).
-    A scalar is a single slice of a 1D grid."""
-    values = np.asarray(values)
-    single_slice = values.shape == grid.shape[1:]
-    if single_slice:
-        values = np.expand_dims(values, axis=0)
-    return values, single_slice
+def check_values_match_grid(values: NDArray, grid: NDArray) -> None:
+    """Check that values have the shape (n_values,m1,...,mN) of a grid (n_grid,m1,...,mN).
+    Any shape matches a 1D grid. This check is cheap and always performed."""
+    if grid.ndim > 1:
+        check_shapes(values.shape, grid.shape, mode="secondary_dims")
 
 
 @dataclass
@@ -40,7 +47,8 @@ def count_lower_grid_points(
     The search strategy depends on the shapes, to limit the computation cost and memory usage.
 
     Args:
-        values (NDArray[np.float64]): Values to compare to the grid. Shape (n_values,m1,m2,...mN)
+        values (NDArray[np.float64]): Values to compare to the grid. Any shape if the grid is 1D,
+            shape (n_values,m1,m2,...mN) otherwise
         grid (NDArray[np.float64]): Reference grid, sorted along the first dimension. Shape (n_grid,m1,m2,...,mN) or (n_grid,)
 
     Returns:
@@ -52,6 +60,10 @@ def count_lower_grid_points(
         return np.searchsorted(grid, values, side="left")
 
     n_values, n_grid = values.shape[0], grid.shape[0]
+
+    # No values: nothing to compare
+    if n_values == 0:
+        return np.zeros(values.shape, dtype=np.int64)
 
     # Few values: direct comparison with the whole grid, one slice of values at a time
     if n_values <= max(1, int(np.log2(n_grid))):
@@ -82,27 +94,29 @@ def multi_dim_index_search(
     Opposite operation of multi_dim_value_search.
 
     For values lower than the min or higher than the max, associate the corresponding extreme segment (index 0 or n-2).
+    NaN values are not outside: their index is meaningless, and they propagate through the interpolation.
 
     If the grid is 1D (shape (n_grid,)), this same grid is used as reference for every element of the values:
     there are no secondary dimensions to match, so the values can have any shape.
 
     Args:
-        values (NDArray[np.float64]): Values to compare to the elements of the array. Shape (n_values,m1,m2,...mN)
+        values (NDArray[np.float64]): Values to compare to the elements of the array. Any shape if the grid is 1D,
+            shape (n_values,m1,m2,...mN) otherwise
         grid (NDArray[np.float64]): Reference grid to get indexes from. Shape (n_grid,m1,m2,...,mN) or (n_grid,)
-        make_checks (bool): Perform health checks for NaNs and shapes before operations
+        make_checks (bool): Perform health checks for NaNs and sorting of the grid before operations.
+            The shape of the values is always checked.
 
     Returns:
         IndexSearchResults: Search results with the segments index and identification of the values out of bounds.
     """
 
-    values, single_value_slice = expand_single_slice(values, grid)
+    values = np.asarray(values)
+    check_values_match_grid(values, grid)
 
     if make_checks:
         check_no_nan(grid)
         check_sorted_ascending(grid)
         check_sufficient_size(grid, axis=0, min_size=2)
-        if grid.ndim > 1:
-            check_shapes(values.shape, grid.shape, mode="secondary_dims")
 
     # Count the number of grid points inferior to the value to get the index of the segment
     indexes = count_lower_grid_points(values, grid) - 1
@@ -110,11 +124,6 @@ def multi_dim_index_search(
 
     # Save values that were outside
     outside_values = np.logical_or(values < grid[0], values > grid[-1])
-
-    # Squeeze to remove possible expanded dims that were added at the start
-    if single_value_slice:
-        indexes = indexes.squeeze(axis=0)
-        outside_values = outside_values.squeeze(axis=0)
 
     return IndexSearchResults(indexes=indexes, outside_values=outside_values)
 
@@ -136,31 +145,24 @@ def multi_dim_value_search(
     there are no secondary dimensions to match, so the indexes can have any shape.
 
     Args:
-        indexes (NDArray[np.int64]): Indexes to get from the array. Shape (n_indexes,m1,m2,...mN)
+        indexes (NDArray[np.int64]): Indexes to get from the array. Any shape if the grid is 1D,
+            shape (n_indexes,m1,m2,...mN) otherwise
         grid (NDArray[np.float64]): Reference grid to get values from. Shape (n_grid,m1,m2,...mN) or (n_grid,)
-        make_checks (bool): Perform health checks for NaNs and shapes before operations
+        make_checks (bool): Check that the indexes are within the grid. The shape of the indexes is always checked.
 
     Returns:
         NDArray[np.float64]: Values for each index, in the same shape as indexes.
     """
 
-    # 1D grid shared by all indexes: direct indexing
-    if grid.ndim == 1:
-        if make_checks:
-            check_indexes_along_axis(indexes, grid, axis=0)
-        return grid[indexes]
-
-    indexes, single_index_slice = expand_single_slice(indexes, grid)
+    indexes = np.asarray(indexes)
+    check_values_match_grid(indexes, grid)
 
     if make_checks:
-        check_shapes(indexes.shape, grid.shape, mode="secondary_dims")
         check_indexes_along_axis(indexes, grid, axis=0)
 
+    # 1D grid shared by all indexes: direct indexing
+    if grid.ndim == 1:
+        return grid[indexes]
+
     # Use the indexes along first axis to get the corresponding values
-    values = np.take_along_axis(grid, indexes, axis=0)
-
-    # Squeeze to remove possible expanded dims that were added at the start
-    if single_index_slice:
-        values = values.squeeze(axis=0)
-
-    return values
+    return np.take_along_axis(grid, indexes, axis=0)

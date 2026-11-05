@@ -42,16 +42,22 @@ def check_attr_set(attr_name):
 
 
 class LinearApproxDistribution(Distribution):
+    """Distribution whose methods are piecewise linear approximations, set from grids with set_method.
+
+    The grids follow the convention of the numpy engine: axis 0 is the axis of the grid points, and is not part
+    of the distribution shape. The methods follow the broadcasting rule of Distribution.
+    """
+
     pdf_approx: LinearInterpolator | None
     cdf_approx: LinearInterpolator | None
     icdf_approx: LinearInterpolator | None
     cf_approx: LinearInterpolator | None
-    _mean: BroadcastableFloat | None
-    _var: BroadcastableFloat | None
+    _mean: NDArray[np.float64] | None
+    _var: NDArray[np.float64] | None
     _shape: Shape
 
     def __init__(self, shape: Shape):
-        self._shape = shape
+        self._shape = tuple(shape)
         self.pdf_approx = None
         self.cdf_approx = None
         self.icdf_approx = None
@@ -60,12 +66,16 @@ class LinearApproxDistribution(Distribution):
         self._var = None
 
     def set_property(self, property: Literal["mean", "var"], value: BroadcastableFloat):
-        check_shapes(np.shape(value), self.shape, mode="broadcast_to")
+        """Set the mean or the variance. Value broadcastable to the shape of the distribution"""
+        value = np.asarray(value, dtype=np.float64)
+        check_shapes(value.shape, self.shape, mode="broadcast_to")
         match property:
             case "mean":
                 self._mean = value
             case "var":
                 self._var = value
+            case _:
+                raise ValueError(f"Unknown property {property!r}")
 
     def set_method(
         self,
@@ -73,7 +83,19 @@ class LinearApproxDistribution(Distribution):
         x_grid: Value | Probability | Frequency,
         y_grid: Value | Density | Probability | CharacteristicValue,
     ):
-        check_shapes(np.asarray(y_grid).shape[1:], self.shape, mode="strict")
+        """Set a method from its values on a grid.
+
+        Args:
+            method: Method to set
+            x_grid: Grid of the argument, sorted along the first axis. Shape (n_grid,) shared by all elements,
+                or (n_grid, *shape)
+            y_grid: Values of the method on the grid. Shape (n_grid, *shape)
+        """
+        x_grid = np.asarray(x_grid, dtype=np.float64)
+        y_grid = np.asarray(
+            y_grid, dtype=np.complex128 if method == "cf" else np.float64
+        )
+        check_shapes(y_grid.shape[1:], self.shape, mode="strict")
 
         match method:
             case "pdf":
@@ -84,6 +106,8 @@ class LinearApproxDistribution(Distribution):
                 self.icdf_approx = LinearInterpolator(x_grid, y_grid)
             case "cf":
                 self.cf_approx = LinearInterpolator(x_grid, y_grid)
+            case _:
+                raise ValueError(f"Unknown method {method!r}")
 
     @property
     def shape(self) -> Shape:
@@ -92,29 +116,47 @@ class LinearApproxDistribution(Distribution):
     @property
     @check_attr_set("_mean")
     def mean(self) -> BroadcastableFloat:
-        return self._mean
+        # Read-only view: copy before modifying
+        return np.broadcast_to(self._mean, self.shape)[()]
 
     @property
     @check_attr_set("_var")
     def var(self) -> BroadcastableFloat:
-        return self._var
+        # Read-only view: copy before modifying
+        return np.broadcast_to(self._var, self.shape)[()]
+
+    def _interpolate(
+        self, interpolator: LinearInterpolator, x: NDArray[np.float64], **kwargs
+    ) -> NDArray:
+        """Adapter from the broadcasting rule of Distribution to the convention of the numpy engine.
+
+        x has the output shape (*lead, *shape), guaranteed by Distribution._evaluate. The leading axes are
+        flattened into one explicit axis of points (L, *shape), L = 1 without leading axis, so that the engine
+        never has to guess it.
+        """
+        lead = x.shape[: x.ndim - len(self.shape)]
+        # int(np.prod(lead)) rather than reshape(-1, ...), which is ambiguous when a leading axis has size 0
+        flat = x.reshape((int(np.prod(lead)), *self.shape))
+        return interpolator(flat, **kwargs).reshape(x.shape)
 
     @check_attr_set("pdf_approx")
     def _pdf(self, x: Value) -> Density:
-        return self.pdf_approx(x, outside="fill", fill_value=0)
+        return self._interpolate(self.pdf_approx, x, outside="fill", fill_value=0)
 
     @check_attr_set("cdf_approx")
     def _cdf(self, x: Value) -> Probability:
-        return np.clip(self.cdf_approx(x, outside="extrapolate"), 0, 1)
+        return np.clip(
+            self._interpolate(self.cdf_approx, x, outside="extrapolate"), 0, 1
+        )
 
     @check_attr_set("icdf_approx")
     def _icdf(self, x: Probability) -> Value:
-        return self.icdf_approx(x, outside="extrapolate")
+        return self._interpolate(self.icdf_approx, x, outside="extrapolate")
 
     @check_attr_set("cf_approx")
     def _cf(self, t: Frequency) -> CharacteristicValue:
         # The characteristic function vanishes at infinity for a distribution with a density
-        return self.cf_approx(t, outside="fill", fill_value=0)
+        return self._interpolate(self.cf_approx, t, outside="fill", fill_value=0)
 
 
 class KDEDistribution(Distribution):
