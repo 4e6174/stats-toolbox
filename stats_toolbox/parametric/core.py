@@ -80,8 +80,8 @@ class ParametricDistribution(Distribution):
 
 def support(lower: float = -np.inf, upper: float = np.inf):
     """
-    Class decorator: restrict _pdf and _cdf to the interval [lower, upper).
-    Outside the support, the pdf is 0, and the cdf is 0 below lower and 1 from upper on.
+    Class decorator: restrict _pdf and _cdf to the closed interval [lower, upper].
+    Outside the support, the pdf is 0, and the cdf is 0 below lower and 1 from upper on (so cdf(upper) = 1).
     """
     if not lower < upper:
         raise ValueError(f"The support needs lower < upper, got [{lower}, {upper}]")
@@ -91,7 +91,7 @@ def support(lower: float = -np.inf, upper: float = np.inf):
         def wrapper(self: ParametricDistribution, x: Value) -> Density:
             # x is already broadcast to the output shape by Distribution._evaluate
             inside = method(self, np.clip(x, lower, upper))
-            return np.where((x < lower) | (x >= upper), 0.0, inside)
+            return np.where((x < lower) | (x > upper), 0.0, inside)
 
         return wrapper
 

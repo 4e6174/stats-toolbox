@@ -17,7 +17,7 @@ from stats_toolbox.condition.core import (
 )
 from stats_toolbox.core import Distribution
 from stats_toolbox.non_parametric.core import KDEDistribution, LinearApproxDistribution
-from stats_toolbox.parametric.implem import Exponential, Normal
+from stats_toolbox.parametric.implem import Beta, Exponential, Gamma, Normal
 
 SHAPES = [(), (3,), (3, 4)]
 ALL_METHODS = ("pdf", "cdf", "icdf", "cf")
@@ -95,6 +95,24 @@ CASES = [
         lambda p: Exponential(p["mean"]),
         lambda rng, shape: {"mean": np.asarray(rng.uniform(0.5, 2, size=shape))},
         ALL_METHODS,
+    ),
+    Case(
+        "gamma",
+        lambda p: Gamma(p["alpha"], p["theta"]),
+        lambda rng, shape: {
+            "alpha": np.asarray(rng.uniform(2, 5, size=shape)),
+            "theta": np.asarray(rng.uniform(0.5, 2, size=shape)),
+        },
+        ALL_METHODS,
+    ),
+    Case(
+        "beta",
+        lambda p: Beta(p["alpha"], p["beta"]),
+        lambda rng, shape: {
+            "alpha": np.asarray(rng.uniform(2, 5, size=shape)),
+            "beta": np.asarray(rng.uniform(2, 5, size=shape)),
+        },
+        ("pdf", "cdf", "icdf"),
     ),
     Case(
         "kde",
