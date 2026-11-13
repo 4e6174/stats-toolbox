@@ -5,7 +5,7 @@ from stats_toolbox import labels
 from stats_toolbox.parametric.core import (
     Parameters,
     ParametricDistribution,
-    non_negative_support,
+    support,
 )
 from stats_toolbox.typing import (
     BroadcastableFloat,
@@ -17,7 +17,7 @@ from stats_toolbox.typing import (
 )
 
 
-@non_negative_support
+@support(lower=0.0)
 class Exponential(ParametricDistribution):
     def __init__(self, mean: BroadcastableFloat):
 
@@ -42,6 +42,35 @@ class Exponential(ParametricDistribution):
 
     def _cf(self, t: Frequency) -> CharacteristicValue:
         return 1 / (1 - 1j * self._mean * t)
+
+
+@support(lower=0.0, upper=1.0)
+class Uniform(ParametricDistribution):
+    """Uniform distribution on [0, 1], without parameters: its shape is ()"""
+
+    def __init__(self):
+        self.params = Parameters({})
+
+    @property
+    def _mean(self) -> BroadcastableFloat:
+        return 0.5
+
+    @property
+    def _var(self) -> BroadcastableFloat:
+        return 1 / 12
+
+    def _pdf(self, x: Value) -> Density:
+        return np.ones_like(x)
+
+    def _cdf(self, x: Value) -> Probability:
+        return x
+
+    def _icdf(self, x: Probability) -> Value:
+        return x
+
+    def _cf(self, t: Frequency) -> CharacteristicValue:
+        # (exp(it) - 1) / (it) = exp(it/2) * sin(t/2) / (t/2), np.sinc handling the limit 1 at t = 0
+        return np.exp(0.5j * t) * np.sinc(t / (2 * np.pi))
 
 
 class Normal(ParametricDistribution):
