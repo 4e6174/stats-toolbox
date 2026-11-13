@@ -1,5 +1,16 @@
 import numpy as np
-from scipy.special import erf, erfinv, gammainc, gammaincinv, gammaln, xlogy
+from scipy.special import (
+    betainc,
+    betaincinv,
+    betaln,
+    erf,
+    erfinv,
+    gammainc,
+    gammaincinv,
+    gammaln,
+    xlog1py,
+    xlogy,
+)
 
 from stats_toolbox import labels
 from stats_toolbox.parametric.core import (
@@ -144,3 +155,53 @@ class Gamma(ParametricDistribution):
     def _cf(self, t: Frequency) -> CharacteristicValue:
         # Principal branch: 1 - i theta t has a positive real part, so the power is continuous in t
         return (1 - 1j * self._theta * t) ** (-self._alpha)
+
+
+@support(lower=0.0, upper=1.0)
+class Beta(ParametricDistribution):
+    """
+    Beta distribution of shapes alpha > 0 and beta > 0 on [0, 1], of mean alpha / (alpha + beta).
+
+    At x = 0, the pdf is +inf for alpha < 1, beta for alpha = 1 and 0 for alpha > 1. Symmetrically at x = 1,
+    it is +inf for beta < 1, alpha for beta = 1 and 0 for beta > 1.
+    The characteristic function is not available: its closed form 1F1(alpha; alpha + beta; it) is not accurate
+    in scipy.special.hyp1f1 for a complex argument as soon as alpha + beta or |t| is large.
+    The parameters are not validated: non-positive values give nan or meaningless results.
+    """
+
+    def __init__(self, alpha: BroadcastableFloat, beta: BroadcastableFloat):
+        self.params = Parameters({labels.ALPHA: alpha, labels.BETA: beta})
+
+    @property
+    def _alpha(self) -> BroadcastableFloat:
+        return self.params.get(labels.ALPHA)
+
+    @property
+    def _beta(self) -> BroadcastableFloat:
+        return self.params.get(labels.BETA)
+
+    @property
+    def _mean(self) -> BroadcastableFloat:
+        return self._alpha / (self._alpha + self._beta)
+
+    @property
+    def _var(self) -> BroadcastableFloat:
+        alpha, beta = self._alpha, self._beta
+        return alpha * beta / ((alpha + beta) ** 2 * (alpha + beta + 1))
+
+    def _pdf(self, x: Value) -> Density:
+        # Log-space against the overflow of B(alpha, beta). xlogy and xlog1py are 0 for a shape equal to 1,
+        # even at the bounds
+        alpha, beta = self._alpha, self._beta
+        return np.exp(xlogy(alpha - 1, x) + xlog1py(beta - 1, -x) - betaln(alpha, beta))
+
+    def _cdf(self, x: Value) -> Probability:
+        return betainc(self._alpha, self._beta, x)
+
+    def _icdf(self, x: Probability) -> Value:
+        return betaincinv(self._alpha, self._beta, x)
+
+    def _cf(self, t: Frequency) -> CharacteristicValue:
+        raise NotImplementedError(
+            "Characteristic function is not accessible for Beta distributions"
+        )

@@ -1,6 +1,6 @@
 """Mathematical properties shared by all the parametric distributions.
 
-Each property is checked on Exponential, Normal and Gamma for every shape of SHAPES, and on Uniform, whose shape
+Each property is checked on Exponential, Normal, Gamma and Beta for every shape of SHAPES, and on Uniform, whose shape
 is always (). The points are given on a leading axis of shape (n, 1, ..., 1), shared by all the elements of the
 distribution. The properties and reference values proper to one distribution are checked in
 test_distribution_properties_specific.py, the accuracy of LinearApprox in test_distribution_values.py.
@@ -45,6 +45,8 @@ NORMAL = PropertyCase(
 UNIFORM = PropertyCase("uniform", lambda shape: Uniform(), (0.0, 1.0), (0.0, 1.0))
 # Gamma: alpha in [2, 5], theta in [0.5, 2]. The mass beyond 100 is ~5e-17 in the worst case alpha = 5, theta = 2
 GAMMA = PropertyCase("gamma", from_conftest("gamma"), (0.0, np.inf), (0.0, 100.0))
+# Beta: alpha, beta in [2, 5]
+BETA = PropertyCase("beta", from_conftest("beta"), (0.0, 1.0), (0.0, 1.0))
 
 
 def with_shapes(cases: list[PropertyCase]) -> list:
@@ -56,8 +58,10 @@ def with_shapes(cases: list[PropertyCase]) -> list:
     ]
 
 
-ALL = with_shapes([EXPONENTIAL, NORMAL, UNIFORM, GAMMA])
-BOUNDED = with_shapes([EXPONENTIAL, UNIFORM, GAMMA])
+ALL = with_shapes([EXPONENTIAL, NORMAL, UNIFORM, GAMMA, BETA])
+BOUNDED = with_shapes([EXPONENTIAL, UNIFORM, GAMMA, BETA])
+# Beta has no characteristic function
+WITH_CF = with_shapes([EXPONENTIAL, NORMAL, UNIFORM, GAMMA])
 
 
 def build(case: PropertyCase, shape: tuple) -> Distribution:
@@ -207,7 +211,7 @@ def test_moments_match_samples(case, shape):
         np.abs(samples.mean(axis=0) - dist.mean), 5 * std / np.sqrt(n)
     )
     # Standard error of the empirical variance, with a kurtosis of at most 9 (Exponential).
-    # Gamma has a kurtosis 3 + 6 / alpha <= 6 for alpha >= 2
+    # Gamma has a kurtosis 3 + 6 / alpha <= 6 for alpha >= 2, and Beta a lower one for alpha, beta >= 2
     np.testing.assert_array_less(
         np.abs(samples.var(axis=0) - dist.var), 5 * dist.var * np.sqrt(8 / n)
     )
@@ -216,7 +220,7 @@ def test_moments_match_samples(case, shape):
 # Characteristic function
 
 
-@pytest.mark.parametrize(("case", "shape"), ALL)
+@pytest.mark.parametrize(("case", "shape"), WITH_CF)
 def test_cf_at_zero_is_one(case, shape):
     """P11: cf(0) is exactly 1, and cf is continuous at 0 (limit case of Uniform)."""
     dist = build(case, shape)
@@ -226,14 +230,14 @@ def test_cf_at_zero_is_one(case, shape):
     )
 
 
-@pytest.mark.parametrize(("case", "shape"), ALL)
+@pytest.mark.parametrize(("case", "shape"), WITH_CF)
 def test_cf_modulus_at_most_one(case, shape):
     """P12: |cf(t)| <= 1 on a grid of t."""
     cf = build(case, shape).cf(column(np.linspace(-50, 50, 2001), shape))
     assert np.all(np.abs(cf) <= 1 + 1e-12)
 
 
-@pytest.mark.parametrize(("case", "shape"), ALL)
+@pytest.mark.parametrize(("case", "shape"), WITH_CF)
 def test_cf_matches_integrated_pdf(case, shape):
     """P13: cf(t) matches the numerical integral of exp(itx) pdf(x) over the support."""
     dist = build(case, shape)
