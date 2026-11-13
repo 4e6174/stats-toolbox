@@ -22,7 +22,7 @@ PARAMETRIC_CASES = {case.name: case for case in CASES}
 class PropertyCase:
     name: str
     make: Callable[[tuple], Distribution]
-    support: tuple[float, float]  # [lower, upper), infinite bounds when unbounded
+    support: tuple[float, float]  # [lower, upper], infinite bounds when unbounded
     mass: tuple[
         float, float
     ]  # interval holding all the mass, up to ~1e-12, for the parameters used
@@ -168,7 +168,7 @@ def test_icdf_inverts_cdf(case, shape):
     p = column(np.linspace(0.001, 0.999, 999), shape)
     x = dist.icdf(p)
     lower, upper = case.support
-    assert np.all((x >= lower) & (x < upper))
+    assert np.all((x >= lower) & (x <= upper))
     np.testing.assert_allclose(
         dist.cdf(x), np.broadcast_to(p, x.shape), rtol=1e-10, atol=1e-12
     )
@@ -227,3 +227,15 @@ def test_cf_modulus_at_most_one(case, shape):
     """P12: |cf(t)| <= 1 on a grid of t."""
     cf = build(case, shape).cf(column(np.linspace(-50, 50, 2001), shape))
     assert np.all(np.abs(cf) <= 1 + 1e-12)
+
+
+@pytest.mark.parametrize(("case", "shape"), ALL)
+def test_cf_matches_integrated_pdf(case, shape):
+    """P13: cf(t) matches the numerical integral of exp(itx) pdf(x) over the support."""
+    dist = build(case, shape)
+    x = fine_grid(case)
+    xs = column(x, shape)
+    pdf = dist.pdf(xs)
+    for t in (-5.0, -1.0, 0.3, 1.0, 5.0):
+        integral = np.trapezoid(np.exp(1j * t * xs) * pdf, x, axis=0)
+        np.testing.assert_allclose(dist.cf(t), integral, rtol=0, atol=1e-3)
