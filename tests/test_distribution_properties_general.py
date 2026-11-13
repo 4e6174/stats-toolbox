@@ -1,8 +1,9 @@
-"""Mathematical properties of the parametric distributions.
+"""Mathematical properties shared by all the parametric distributions.
 
-Each property is checked on Exponential and Normal for every shape of SHAPES, and on Uniform, whose shape is
-always (). The points are given on a leading axis of shape (n, 1, ..., 1), shared by all the elements of the
-distribution. The accuracy against reference values is checked in test_distribution_values.py.
+Each property is checked on Exponential, Normal and Gamma for every shape of SHAPES, and on Uniform, whose shape
+is always (). The points are given on a leading axis of shape (n, 1, ..., 1), shared by all the elements of the
+distribution. The properties and reference values proper to one distribution are checked in
+test_distribution_properties_specific.py, the accuracy of LinearApprox in test_distribution_values.py.
 """
 
 from collections.abc import Callable
@@ -42,6 +43,8 @@ NORMAL = PropertyCase(
     "normal", from_conftest("normal"), (-np.inf, np.inf), (-15.0, 15.0)
 )
 UNIFORM = PropertyCase("uniform", lambda shape: Uniform(), (0.0, 1.0), (0.0, 1.0))
+# Gamma: alpha in [2, 5], theta in [0.5, 2]. The mass beyond 100 is ~5e-17 in the worst case alpha = 5, theta = 2
+GAMMA = PropertyCase("gamma", from_conftest("gamma"), (0.0, np.inf), (0.0, 100.0))
 
 
 def with_shapes(cases: list[PropertyCase]) -> list:
@@ -53,8 +56,8 @@ def with_shapes(cases: list[PropertyCase]) -> list:
     ]
 
 
-ALL = with_shapes([EXPONENTIAL, NORMAL, UNIFORM])
-BOUNDED = with_shapes([EXPONENTIAL, UNIFORM])
+ALL = with_shapes([EXPONENTIAL, NORMAL, UNIFORM, GAMMA])
+BOUNDED = with_shapes([EXPONENTIAL, UNIFORM, GAMMA])
 
 
 def build(case: PropertyCase, shape: tuple) -> Distribution:
@@ -203,7 +206,8 @@ def test_moments_match_samples(case, shape):
     np.testing.assert_array_less(
         np.abs(samples.mean(axis=0) - dist.mean), 5 * std / np.sqrt(n)
     )
-    # Standard error of the empirical variance, with a kurtosis of at most 9 (Exponential)
+    # Standard error of the empirical variance, with a kurtosis of at most 9 (Exponential).
+    # Gamma has a kurtosis 3 + 6 / alpha <= 6 for alpha >= 2
     np.testing.assert_array_less(
         np.abs(samples.var(axis=0) - dist.var), 5 * dist.var * np.sqrt(8 / n)
     )

@@ -1,3 +1,5 @@
 MEAN = "mean"
 VAR = "var"
 STD = "std"
+ALPHA = "alpha"
+THETA = "theta"
