@@ -43,8 +43,11 @@ class IndexSearchResults:
 def count_lower_grid_points(
     values: NDArray[np.float64], grid: NDArray[np.float64]
 ) -> NDArray[np.int64]:
-    """Count the grid points strictly lower than each value, along the first dimension.
+    """Count the grid points lower than or equal to each value, along the first dimension.
     The search strategy depends on the shapes, to limit the computation cost and memory usage.
+
+    Counting the grid points equal to a value places a value on a grid point at the start of the following
+    segment, so that a linear interpolation returns the value of the grid exactly at its points.
 
     Args:
         values (NDArray[np.float64]): Values to compare to the grid. Any shape if the grid is 1D,
@@ -52,12 +55,12 @@ def count_lower_grid_points(
         grid (NDArray[np.float64]): Reference grid, sorted along the first dimension. Shape (n_grid,m1,m2,...,mN) or (n_grid,)
 
     Returns:
-        NDArray[np.int64]: Number of grid points lower than each value, in the same shape as values.
+        NDArray[np.int64]: Number of grid points lower than or equal to each value, in the same shape as values.
     """
 
     # 1D grid shared by all values: binary search
     if grid.ndim == 1:
-        return np.searchsorted(grid, values, side="left")
+        return np.searchsorted(grid, values, side="right")
 
     n_values, n_grid = values.shape[0], grid.shape[0]
 
@@ -68,16 +71,16 @@ def count_lower_grid_points(
     # Few values: direct comparison with the whole grid, one slice of values at a time
     if n_values <= max(1, int(np.log2(n_grid))):
         return np.stack(
-            [np.count_nonzero(grid < values_slice, axis=0) for values_slice in values]
+            [np.count_nonzero(grid <= values_slice, axis=0) for values_slice in values]
         )
 
-    # Many values: sort values and grid together, and count the grid points preceding each value
-    # Stable sort with values placed first, so that grid points equal to a value are not counted
-    merged = np.concatenate([values, grid], axis=0)
+    # Many values: sort grid and values together, and count the grid points preceding each value
+    # Stable sort with the grid placed first, so that grid points equal to a value are counted
+    merged = np.concatenate([grid, values], axis=0)
     order = np.argsort(merged, axis=0, kind="stable")
     counts = np.empty(merged.shape, dtype=np.int64)
-    np.put_along_axis(counts, order, np.cumsum(order >= n_values, axis=0), axis=0)
-    return counts[:n_values]
+    np.put_along_axis(counts, order, np.cumsum(order < n_grid, axis=0), axis=0)
+    return counts[n_grid:]
 
 
 def multi_dim_index_search(

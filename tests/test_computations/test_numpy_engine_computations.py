@@ -48,10 +48,12 @@ def test_index_search_values():
 
 @pytest.mark.parametrize("n_values", [2, 50])
 def test_count_lower_grid_points_both_strategies(n_values):
-    """Both counting strategies (direct comparison and merged sort) give the brute-force count."""
-    # Few values: direct comparison, many values: merged sort
+    """Both counting strategies (direct comparison and merged sort) give the brute-force count, grid points equal
+    to a value included."""
+    # Few values: direct comparison, many values: merged sort. The first value of each column is a grid point
     values = _values((n_values, 3))
-    expected = (GRID_3[None] < values[:, None]).sum(axis=1)
+    values[0] = GRID_3[4]
+    expected = (GRID_3[None] <= values[:, None]).sum(axis=1)
     np.testing.assert_array_equal(count_lower_grid_points(values, GRID_3), expected)
 
 
