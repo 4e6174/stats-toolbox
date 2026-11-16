@@ -1,11 +1,10 @@
-"""Distributions of shapes (), (3,) and (3, 4), built from parameter arrays.
+"""Catalog of the distributions shared by the tests.
 
-Each case gives a factory from parameters to a distribution, so that an isolated element can be built by
-indexing the parameters (see `element_params`).
+See docs/tests.md for the organization of the tests and the guide for additions.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import pytest
@@ -17,7 +16,7 @@ from stats_toolbox.condition.core import (
 )
 from stats_toolbox.core import Distribution
 from stats_toolbox.non_parametric.core import KDEDistribution, LinearApproxDistribution
-from stats_toolbox.parametric.implem import Beta, Exponential, Gamma, Normal
+from stats_toolbox.parametric.implem import Beta, Exponential, Gamma, Normal, Uniform
 
 SHAPES = [(), (3,), (3, 4)]
 ALL_METHODS = ("pdf", "cdf", "icdf", "cf")
@@ -26,39 +25,20 @@ ALL_METHODS = ("pdf", "cdf", "icdf", "cf")
 LEADING_AXIS_PARAMS = {"samples"}
 
 
-def linear_approx(params: dict, per_element_grid: bool) -> LinearApproxDistribution:
-    """Discretization of a Normal distribution, on a grid shared by all elements or on a grid per element"""
-    normal = Normal(params["mean"], params["std"])
-    shape = normal.shape
-    expand = (1,) * len(shape)
+@dataclass
+class Precision:
+    """Tolerances of the mathematical properties, to relax for approximated distributions"""
 
-    def as_points(grid):
-        return grid.reshape(grid.shape + expand)  # (n_grid, 1, ..., 1)
-
-    def per_element(grid):
-        return np.broadcast_to(as_points(grid), grid.shape + shape).copy()
-
-    dist = LinearApproxDistribution(shape)
-
-    if per_element_grid:
-        z = np.linspace(-8, 8, 201)
-        x_grid = normal.mean + np.sqrt(normal.var) * as_points(z)  # (n_grid, *shape)
-        dist.set_method("pdf", x_grid, normal.pdf(x_grid))
-        dist.set_method("cdf", x_grid, normal.cdf(x_grid))
-    else:
-        x_grid = np.linspace(-15, 15, 401)
-        dist.set_method("pdf", x_grid, normal.pdf(as_points(x_grid)))
-        dist.set_method("cdf", x_grid, normal.cdf(as_points(x_grid)))
-
-    p_grid = np.linspace(0.001, 0.999, 201)
-    t_grid = np.linspace(-10, 10, 401)
-    p_x = per_element(p_grid) if per_element_grid else p_grid
-    t_x = per_element(t_grid) if per_element_grid else t_grid
-    dist.set_method("icdf", p_x, normal.icdf(as_points(p_grid)))
-    dist.set_method("cf", t_x, normal.cf(as_points(t_grid)))
-    dist.set_property("mean", params["mean"])
-    dist.set_property("var", params["std"] ** 2)
-    return dist
+    # Numerical integrals of the pdf: total mass, moments, cf
+    integral_atol: float = 1e-3
+    # Finite difference of the cdf against the pdf
+    derivative_atol: float = 1e-6
+    # cdf(icdf(p)) against p
+    cdf_of_icdf_atol: float = 1e-12
+    # icdf(cdf(x)) against x
+    icdf_of_cdf_atol: float = 1e-10
+    # Probabilities at which the icdf is tested, narrower when the tails are coarsely approximated
+    p_range: tuple[float, float] = (0.001, 0.999)
 
 
 @dataclass
@@ -66,10 +46,23 @@ class Case:
     name: str
     factory: Callable[[dict], Distribution]
     make_params: Callable[[np.random.Generator, tuple], dict]
-    methods: tuple[str, ...]
+    methods: tuple[str, ...]  # provided among ALL_METHODS
+    moments: bool  # whether mean and var are provided
+    shapes: list[tuple] = field(default_factory=lambda: SHAPES)
+    # Mathematical properties: [lower, upper] of the support, infinite bounds when unbounded, and interval
+    # holding all the mass up to ~1e-12 for the parameters used. No mass: the case is not tested on them
+    support: tuple[float, float] = (-np.inf, np.inf)
+    mass: tuple[float, float] | None = None
+    precision: Precision = field(default_factory=Precision)
+
+    def build(self, shape: tuple) -> Distribution:
+        dist = self.factory(self.make_params(np.random.default_rng(0), shape))
+        assert dist.shape == shape
+        return dist
 
 
 def normal_params(rng, shape):
+    """mean ~ N(0, 1), std in [0.5, 1.5]"""
     return {
         "mean": np.asarray(rng.normal(size=shape)),
         "std": np.asarray(rng.uniform(0.5, 1.5, size=shape)),
@@ -83,98 +76,185 @@ def bounds_params(rng, shape):
     }
 
 
+def linear_approx(params: dict, per_element_grid: bool) -> LinearApproxDistribution:
+    """Discretization of a Normal distribution, on grids shared by all elements or on grids per element"""
+    normal = Normal(params["mean"], params["std"])
+    shape = normal.shape
+    points = (-1, *(1,) * len(shape))  # grid on a leading axis
+    p = np.linspace(0.001, 0.999, 201)
+    t = np.arange(-200, 201) * 0.05  # holds t = 0 exactly
+    if per_element_grid:
+        # Grids of shape (n_grid, *shape), x adapted to each element
+        x = normal.mean + np.sqrt(normal.var) * np.linspace(-8, 8, 201).reshape(points)
+        p = np.broadcast_to(p.reshape(points), (p.size, *shape))
+        t = np.broadcast_to(t.reshape(points), (t.size, *shape))
+    else:
+        # Grids of shape (n_grid,), shared by all the elements
+        x = np.linspace(-15, 15, 401)
+
+    def on_points(grid):
+        """Grid broadcast against the distribution, on a leading axis"""
+        return grid.reshape(points) if grid.ndim == 1 else grid
+
+    dist = LinearApproxDistribution(shape)
+    dist.set_method("pdf", x, normal.pdf(on_points(x)))
+    dist.set_method("cdf", x, normal.cdf(on_points(x)))
+    dist.set_method("icdf", p, normal.icdf(on_points(p)))
+    dist.set_method("cf", t, normal.cf(on_points(t)))
+    dist.set_property("mean", params["mean"])
+    dist.set_property("var", params["std"] ** 2)
+    return dist
+
+
 CASES = [
     Case(
-        "normal",
-        lambda p: Normal(p["mean"], p["std"]),
-        normal_params,
-        ALL_METHODS,
+        name="normal",
+        factory=lambda p: Normal(p["mean"], p["std"]),
+        make_params=normal_params,
+        methods=ALL_METHODS,
+        moments=True,
+        mass=(-15.0, 15.0),
     ),
     Case(
-        "exponential",
-        lambda p: Exponential(p["mean"]),
-        lambda rng, shape: {"mean": np.asarray(rng.uniform(0.5, 2, size=shape))},
-        ALL_METHODS,
+        name="exponential",
+        factory=lambda p: Exponential(p["mean"]),
+        make_params=lambda rng, shape: {
+            "mean": np.asarray(rng.uniform(0.5, 2, size=shape))
+        },
+        methods=ALL_METHODS,
+        moments=True,
+        support=(0.0, np.inf),
+        mass=(0.0, 60.0),
     ),
     Case(
-        "gamma",
-        lambda p: Gamma(p["alpha"], p["theta"]),
-        lambda rng, shape: {
+        name="uniform",
+        factory=lambda p: Uniform(),
+        make_params=lambda rng, shape: {},
+        methods=ALL_METHODS,
+        moments=True,
+        shapes=[()],
+        support=(0.0, 1.0),
+        mass=(0.0, 1.0),
+    ),
+    # The mass beyond 100 is ~5e-17 in the worst case alpha = 5, theta = 2
+    Case(
+        name="gamma",
+        factory=lambda p: Gamma(p["alpha"], p["theta"]),
+        make_params=lambda rng, shape: {
             "alpha": np.asarray(rng.uniform(2, 5, size=shape)),
             "theta": np.asarray(rng.uniform(0.5, 2, size=shape)),
         },
-        ALL_METHODS,
+        methods=ALL_METHODS,
+        moments=True,
+        support=(0.0, np.inf),
+        mass=(0.0, 100.0),
     ),
     Case(
-        "beta",
-        lambda p: Beta(p["alpha"], p["beta"]),
-        lambda rng, shape: {
+        name="beta",
+        factory=lambda p: Beta(p["alpha"], p["beta"]),
+        make_params=lambda rng, shape: {
             "alpha": np.asarray(rng.uniform(2, 5, size=shape)),
             "beta": np.asarray(rng.uniform(2, 5, size=shape)),
         },
-        ("pdf", "cdf", "icdf"),
+        methods=("pdf", "cdf", "icdf"),
+        moments=True,
+        support=(0.0, 1.0),
+        mass=(0.0, 1.0),
     ),
     Case(
-        "kde",
-        lambda p: KDEDistribution(p["samples"], p["kernel_std"]),
-        lambda rng, shape: {
+        name="kde",
+        factory=lambda p: KDEDistribution(p["samples"], p["kernel_std"]),
+        make_params=lambda rng, shape: {
             "samples": rng.normal(size=(50, *shape)),
             "kernel_std": np.asarray(rng.uniform(0.3, 0.8, size=shape)),
         },
-        ("pdf", "cdf", "cf"),
+        methods=("pdf", "cdf", "cf"),
+        moments=True,
+        mass=(-15.0, 15.0),
     ),
+    # The derivative of the piecewise linear cdf is a staircase. The icdf grid is coarse in the tails: icdf is
+    # tested on [0.01, 0.99], with errors ~6e-4 on p, amplified up to ~1.3e-2 on x by the slope of icdf
     Case(
-        "linear_shared_grid",
-        lambda p: linear_approx(p, per_element_grid=False),
-        normal_params,
-        ALL_METHODS,
-    ),
-    Case(
-        "linear_per_element_grid",
-        lambda p: linear_approx(p, per_element_grid=True),
-        normal_params,
-        ALL_METHODS,
-    ),
-    Case(
-        "truncated_normal",
-        lambda p: TruncatedDistribution(
-            Normal(p["mean"], p["std"]), Bounds(p["mean"] - 1, p["mean"] + 2)
+        name="linear_shared_grid",
+        factory=lambda p: linear_approx(p, per_element_grid=False),
+        make_params=normal_params,
+        methods=ALL_METHODS,
+        moments=True,
+        mass=(-15.0, 15.0),
+        precision=Precision(
+            derivative_atol=3e-2,
+            cdf_of_icdf_atol=1e-3,
+            icdf_of_cdf_atol=2e-2,
+            p_range=(0.01, 0.99),
         ),
-        normal_params,
-        ("pdf", "cdf", "icdf"),
+    ),
+    # Same, and the grid step up to 0.12 for std 1.5 biases the variance of the interpolated pdf by ~2e-3
+    Case(
+        name="linear_per_element_grid",
+        factory=lambda p: linear_approx(p, per_element_grid=True),
+        make_params=normal_params,
+        methods=ALL_METHODS,
+        moments=True,
+        mass=(-15.0, 15.0),
+        precision=Precision(
+            integral_atol=5e-3,
+            derivative_atol=3e-2,
+            cdf_of_icdf_atol=1e-3,
+            icdf_of_cdf_atol=2e-2,
+            p_range=(0.01, 0.99),
+        ),
     ),
     Case(
-        "truncated_linear",
-        lambda p: TruncatedDistribution(
+        name="truncated_normal",
+        factory=lambda p: TruncatedDistribution(
+            Normal(p["mean"], p["std"]), Bounds(-1.0, 2.0)
+        ),
+        make_params=normal_params,
+        methods=("pdf", "cdf", "icdf"),
+        moments=False,
+        support=(-1.0, 2.0),
+        mass=(-1.0, 2.0),
+    ),
+    # Atoms at the bounds, no pdf
+    Case(
+        name="censored_normal",
+        factory=lambda p: CensoredDistribution(
+            Normal(p["mean"], p["std"]), Bounds(-1.0, 1.0)
+        ),
+        make_params=normal_params,
+        methods=("cdf", "icdf"),
+        moments=False,
+        support=(-1.0, 1.0),
+        mass=(-1.0, 1.0),
+    ),
+    # Shapes and broadcasting only, below
+    Case(
+        name="truncated_linear",
+        factory=lambda p: TruncatedDistribution(
             linear_approx(p, per_element_grid=False), Bounds(-1.0, 2.0)
         ),
-        normal_params,
-        ("pdf", "cdf", "icdf"),
-    ),
-    Case(
-        "censored_normal",
-        lambda p: CensoredDistribution(
-            Normal(p["mean"], p["std"]), Bounds(p["mean"] - 1, p["mean"] + 1)
-        ),
-        normal_params,
-        ("cdf", "icdf"),
+        make_params=normal_params,
+        methods=("pdf", "cdf", "icdf"),
+        moments=False,
     ),
     # Bounds enlarge a scalar baseline to the shape of the distribution
     Case(
-        "truncated_enlarged",
-        lambda p: TruncatedDistribution(
+        name="truncated_enlarged",
+        factory=lambda p: TruncatedDistribution(
             Normal(0.5, 1.2), Bounds(p["lower"], p["upper"])
         ),
-        bounds_params,
-        ("pdf", "cdf", "icdf"),
+        make_params=bounds_params,
+        methods=("pdf", "cdf", "icdf"),
+        moments=False,
     ),
     Case(
-        "censored_enlarged",
-        lambda p: CensoredDistribution(
+        name="censored_enlarged",
+        factory=lambda p: CensoredDistribution(
             Normal(0.5, 1.2), Bounds(p["lower"], p["upper"])
         ),
-        bounds_params,
-        ("cdf", "icdf"),
+        make_params=bounds_params,
+        methods=("cdf", "icdf"),
+        moments=False,
     ),
 ]
 
@@ -203,9 +283,12 @@ def shape(request):
     return request.param
 
 
-@pytest.fixture(params=CASES, ids=lambda c: c.name)
-def built(request, shape) -> Built:
-    case = request.param
+@pytest.fixture(
+    params=[(case, shape) for case in CASES for shape in case.shapes],
+    ids=lambda param: f"{param[0].name}-shape{param[1]}",
+)
+def built(request) -> Built:
+    case, shape = request.param
     params = case.make_params(np.random.default_rng(0), shape)
     dist = case.factory(params)
     assert dist.shape == shape

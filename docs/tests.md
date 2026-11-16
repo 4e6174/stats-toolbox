@@ -1,0 +1,82 @@
+# Tests: organization and guide for additions
+
+This note describes how the tests of `stats_toolbox` are organized, and what to write when adding a distribution, a property or an engine function.
+
+The goal of the tests is to stay light: each new addition should be covered in a few lines, by reusing the shared catalog of distributions, rather than by an exhaustive list of every property.
+
+Run the tests with:
+
+```sh
+uv run pytest tests
+```
+
+## 1. Organization
+
+Each folder answers one question:
+
+| Folder | Question | Content |
+|---|---|---|
+| `test_shapes_and_broadcasting/` | Is the output of the right shape and type, and are shape errors raised? | Broadcasting rule of the distributions (see [broadcasting.md](broadcasting.md)), shapes of the numpy engine, API of the distributions (parameters, setters, mean and var, handling of the input) |
+| `test_computations/` | Are the values right, against a reference? | Values of the numpy engine (search, interpolation, Fourier, convolution), accuracy of LinearApprox against the Normal it discretizes |
+| `test_math_properties/` | Are the methods consistent with each other, and does each distribution satisfy its defining identities? | `test_general_properties.py`: properties shared by all distributions. `test_specific_properties.py`: one or two identities per distribution |
+| `test_checks.py` | | Shape checks of the numpy engine |
+
+## 2. The catalog of distributions
+
+`tests/conftest.py` holds `CASES`, the single list of distributions used by the shape, broadcasting and general property tests. A `Case` declares:
+
+| Field | Meaning |
+|---|---|
+| `name` | Identifier, used in the test ids |
+| `factory` | Builds the distribution from a dict of parameter arrays |
+| `make_params` | Draws the parameters for a given shape, from a seeded generator |
+| `methods` | Methods provided, among `pdf`, `cdf`, `icdf`, `cf` |
+| `moments` | Whether `mean` and `var` are provided |
+| `shapes` | Shapes tested, `()`, `(3,)` and `(3, 4)` by default |
+| `support` | `[lower, upper]` of the support, infinite bounds when unbounded |
+| `mass` | Interval holding all the mass, up to ~1e-12, for the parameters drawn. `None` excludes the case from the mathematical properties |
+| `precision` | Tolerances of the mathematical properties, to relax for approximated distributions |
+
+The parameters are kept separate from the factory so that the broadcasting tests can build each element on its own, by indexing the parameters, and compare it with the batched distribution. Parameters with a leading axis that is not part of the shape (the samples of a KDE) are listed in `LEADING_AXIS_PARAMS`.
+
+Two ways to use the catalog:
+
+- The `built` fixture runs a test on every case and every shape: `built.dist`, `built.shape`, `built.case`, and `built.element(idx)` for an isolated element.
+- `cases_with(*methods, moments=False, bounded_below=False)` in `test_general_properties.py` parametrizes a property on the cases providing what it needs.
+
+## 3. Adding a distribution
+
+1. **Add a `Case` to `CASES`.** The shapes, broadcasting and general properties are then tested on it, without writing any test.
+   - Choose parameters in a moderate range, and note it in a comment if it constrains `mass`.
+   - Set `support` and `mass`. `mass` must hold all the mass for every parameter drawn: the integrals of the pdf are computed on it.
+   - For an approximated distribution, start with the default `Precision`, look at the errors of the failing properties, and relax only those, with a comment explaining where the error comes from and the value measured.
+   - A case that is only meant for the shapes and broadcasting (for instance bounds that differ per element) keeps `mass=None`.
+2. **Add one or two tests to `test_specific_properties.py`.** Aim at the identity that defines the distribution, or a known limit case: Gamma of shape 1 is an Exponential, a KDE is a mixture of normals, a censored distribution has atoms at its bounds. Use small explicit parameters, without the catalog.
+3. **If the distribution computes values by a numerical method**, add a test of accuracy against a reference in `test_computations/`.
+
+## 4. Adding a general property
+
+Write one test in `test_general_properties.py`, parametrized with `cases_with` on the methods it needs:
+
+```python
+@pytest.mark.parametrize(("case", "shape"), cases_with("pdf", "cdf"))
+def test_my_property(case, shape):
+    """Statement of the property."""
+    dist = case.build(shape)
+    ...
+```
+
+Add it only if it holds for every distribution providing these methods. If its tolerance must depend on the case, add a field to `Precision` with the current value as default.
+
+## 5. Adding a function to the numpy engine
+
+- Values: `test_computations/test_numpy_engine_computations.py`, on inputs whose result is known exactly (affine functions, normal distributions).
+- Shapes and errors: `test_shapes_and_broadcasting/test_numpy_engine_shapes.py`.
+
+## 6. Conventions
+
+- **Docstrings state the property** tested, in one sentence.
+- **Tolerances are justified.** A tolerance other than the default comes with a comment giving the source of the error and the value measured.
+- **Randomness is seeded.** Parameters are drawn with `np.random.default_rng(0)`. `Distribution.sample` draws from the global numpy generator: call `np.random.seed(0)` before it.
+- **Statistical tests use 5 standard errors**, with the standard error written explicitly (for instance `5 * std / sqrt(n)` for a mean).
+- **Shapes are tested once.** The tests of `test_math_properties/` and `test_computations/` do not need to cross every shape of the input: the broadcasting tests already cover them.
