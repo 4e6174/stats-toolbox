@@ -4,6 +4,12 @@ Specific properties of each distribution.
 
 import numpy as np
 
+from stats_toolbox.condition.core import (
+    Bounds,
+    CensoredDistribution,
+    TruncatedDistribution,
+)
+from stats_toolbox.non_parametric.core import KDEDistribution, LinearApproxDistribution
 from stats_toolbox.parametric.implem import Beta, Exponential, Gamma, Normal, Uniform
 
 
@@ -119,3 +125,138 @@ def test_beta_symmetry():
         dist.cdf(x), 1 - mirror.cdf(1 - x), rtol=1e-10, atol=1e-14
     )
     np.testing.assert_allclose(dist.pdf(x), mirror.pdf(1 - x), rtol=1e-10)
+
+
+# KDE
+
+
+def test_kde_is_mixture_of_normals():
+    """The KDE is the average of the normal distributions centered on the samples with the kernel std, for pdf, cdf
+    and cf, and has the moments of this mixture."""
+    samples = np.array([[-1.0, 0.0, 2.0], [0.5, 0.0, 3.0], [2.0, 0.1, -1.0]])
+    kernel_std = np.array([0.5, 1.0, 2.0])
+    kde = KDEDistribution(samples, kernel_std)
+    # One normal per sample, of shape (3 samples, 3 elements)
+    kernels = Normal(samples, np.broadcast_to(kernel_std, samples.shape))
+    x = np.linspace(-5, 5, 101)[:, None]
+    t = np.linspace(-5, 5, 101)[:, None]
+    for method, points in (("pdf", x), ("cdf", x), ("cf", t)):
+        np.testing.assert_allclose(
+            getattr(kde, method)(points),
+            getattr(kernels, method)(points[:, None]).mean(axis=1),
+            rtol=1e-12,
+            atol=1e-15,
+            err_msg=method,
+        )
+    # Mixture moments: mean of the means, and mean of the second moments minus the squared mean
+    mean = samples.mean(axis=0)
+    np.testing.assert_allclose(kde.mean, mean, rtol=1e-14)
+    np.testing.assert_allclose(
+        kde.var, (kernel_std**2 + samples**2).mean(axis=0) - mean**2, rtol=1e-12
+    )
+
+
+# LinearApprox
+
+
+def test_linear_approx_of_uniform_is_exact():
+    """Built on a grid of Uniform, whose cdf and icdf are linear, the approximation coincides with Uniform
+    everywhere: the cdf is extrapolated and clipped to [0, 1], and the pdf is 0 outside the grid."""
+    uniform = Uniform()
+    grid = np.linspace(0, 1, 5)
+    dist = LinearApproxDistribution(())
+    for method in ("pdf", "cdf", "icdf"):
+        dist.set_method(method, grid, getattr(uniform, method)(grid))
+    x = np.concatenate([[-10.0, -1.0], np.linspace(0, 1, 101), [2.0, 10.0]])
+    p = np.linspace(0, 1, 101)
+    for method, points in (("pdf", x), ("cdf", x), ("icdf", p)):
+        np.testing.assert_allclose(
+            getattr(dist, method)(points),
+            getattr(uniform, method)(points),
+            rtol=1e-14,
+            atol=1e-15,
+            err_msg=method,
+        )
+
+
+def test_linear_approx_interpolates_grid():
+    """The approximation passes through the points of the grid, and is linear between them."""
+    normal = Normal(np.array([-2.0, 0.0, 1.0]), np.array([2.0, 1.0, 0.5]))
+    grid = np.linspace(-6, 6, 25)
+    values = normal.cdf(grid[:, None])  # (25, 3)
+    dist = LinearApproxDistribution((3,))
+    dist.set_method("cdf", grid, values)
+    np.testing.assert_allclose(dist.cdf(grid[:, None]), values, rtol=1e-15, atol=0)
+    middles = (grid[1:] + grid[:-1]) / 2
+    np.testing.assert_allclose(
+        dist.cdf(middles[:, None]), (values[1:] + values[:-1]) / 2, rtol=1e-14
+    )
+
+
+# Truncated
+
+
+def test_truncated_without_bounds_is_baseline():
+    """Infinite bounds leave the baseline unchanged, for pdf, cdf and icdf."""
+    baseline = Normal(np.array([-1.0, 0.0, 2.0]), np.array([0.5, 1.0, 3.0]))
+    truncated = TruncatedDistribution(baseline, Bounds())
+    x = np.linspace(-10, 10, 201)[:, None]
+    p = np.linspace(0.001, 0.999, 999)[:, None]
+    for method, points in (("pdf", x), ("cdf", x), ("icdf", p)):
+        np.testing.assert_array_equal(
+            getattr(truncated, method)(points),
+            getattr(baseline, method)(points),
+            err_msg=method,
+        )
+
+
+def test_truncated_exponential_is_memoryless():
+    """Exponential truncated to [s, inf) is the exponential shifted by s."""
+    s = 1.5
+    exponential = Exponential(np.array([0.5, 1.0, 2.0]))
+    truncated = TruncatedDistribution(exponential, Bounds(s, np.inf))
+    x = np.linspace(0, 10, 101)[:, None]
+    p = np.linspace(0.001, 0.999, 999)[:, None]
+    np.testing.assert_allclose(
+        truncated.pdf(x + s), exponential.pdf(x), rtol=1e-12, atol=1e-15
+    )
+    np.testing.assert_allclose(
+        truncated.cdf(x + s), exponential.cdf(x), rtol=1e-12, atol=1e-15
+    )
+    np.testing.assert_allclose(truncated.icdf(p), s + exponential.icdf(p), rtol=1e-12)
+
+
+# Censored
+
+CENSORED_BASELINE = Normal(np.array([-1.0, 0.0, 2.0]), np.array([0.5, 1.0, 3.0]))
+CENSORED_LOWER, CENSORED_UPPER = -1.0, 1.0
+
+
+def test_censored_cdf_has_atoms_at_bounds():
+    """The cdf jumps from 0 to F(a) at the lower bound a, follows the baseline cdf F on [a, b), and jumps to 1
+    at the upper bound b."""
+    a, b = CENSORED_LOWER, CENSORED_UPPER
+    censored = CensoredDistribution(CENSORED_BASELINE, Bounds(a, b))
+    np.testing.assert_array_equal(censored.cdf(np.nextafter(a, -np.inf)), 0)
+    x = np.linspace(a, b, 101)[:-1, None]
+    np.testing.assert_array_equal(censored.cdf(x), CENSORED_BASELINE.cdf(x))
+    np.testing.assert_array_equal(censored.cdf(b), 1)
+
+
+def test_censored_samples_hit_bounds():
+    """Samples equal the lower bound with probability F(a), and the upper bound with probability 1 - F(b), within
+    5 standard errors."""
+    n = 100_000
+    a, b = CENSORED_LOWER, CENSORED_UPPER
+    censored = CensoredDistribution(CENSORED_BASELINE, Bounds(a, b))
+    # sample draws from the global numpy generator
+    np.random.seed(0)
+    samples = censored.sample(n)
+    for bound, atom in (
+        (a, CENSORED_BASELINE.cdf(a)),
+        (b, 1 - CENSORED_BASELINE.cdf(b)),
+    ):
+        np.testing.assert_array_less(
+            np.abs((samples == bound).mean(axis=0) - atom),
+            5 * np.sqrt(atom * (1 - atom) / n),
+        )
