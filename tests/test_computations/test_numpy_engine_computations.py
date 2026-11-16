@@ -1,7 +1,6 @@
-"""Values computed by the numpy engine: search results, interpolation, NaN propagation, Fourier transforms
+"""
+Values computed by the numpy engine: search results, interpolation, NaN propagation, Fourier transforms
 and convolution.
-
-Accepted and refused shapes are checked in test_numpy_engine_shapes.py.
 """
 
 import numpy as np
@@ -49,10 +48,12 @@ def test_index_search_values():
 
 @pytest.mark.parametrize("n_values", [2, 50])
 def test_count_lower_grid_points_both_strategies(n_values):
-    """Both counting strategies (direct comparison and merged sort) give the brute-force count."""
-    # Few values: direct comparison, many values: merged sort
+    """Both counting strategies (direct comparison and merged sort) give the brute-force count, grid points equal
+    to a value included."""
+    # Few values: direct comparison, many values: merged sort. The first value of each column is a grid point
     values = _values((n_values, 3))
-    expected = (GRID_3[None] < values[:, None]).sum(axis=1)
+    values[0] = GRID_3[4]
+    expected = (GRID_3[None] <= values[:, None]).sum(axis=1)
     np.testing.assert_array_equal(count_lower_grid_points(values, GRID_3), expected)
 
 
@@ -64,6 +65,18 @@ def test_interpolator_is_exact_on_affine_functions(x_grid):
     """The interpolation of an affine function is exact, with a shared or a per-element x grid."""
     x = _values((5, 3))
     np.testing.assert_allclose(_affine_interpolator(x_grid)(x), 2 * x + OFFSETS)
+
+
+def test_interpolator_passes_through_grid_points():
+    """On a non-linear function, the interpolation passes through the grid points, and is linear between them."""
+    y_grid = np.sin(GRID_3)
+    interpolator = LinearInterpolator(GRID_3, y_grid)
+    # The last point is reached from the last segment, up to rounding
+    np.testing.assert_allclose(interpolator(GRID_3), y_grid, rtol=0, atol=1e-15)
+    middles = (GRID_3[1:] + GRID_3[:-1]) / 2
+    np.testing.assert_allclose(
+        interpolator(middles), (y_grid[1:] + y_grid[:-1]) / 2, rtol=0, atol=1e-15
+    )
 
 
 @pytest.mark.parametrize("shape", [(), (5,), (5, 3)])

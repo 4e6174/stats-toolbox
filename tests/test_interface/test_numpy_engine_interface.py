@@ -1,14 +1,18 @@
-"""Shape contract of the numpy engine: accepted and refused shapes.
+"""
+Interface of the numpy engine: accepted and refused shapes, and shape checks.
 
 The axis of the points is never guessed: a 1D grid accepts values of any shape, a grid (n_grid, m1, ..., mN)
-requires values of shape exactly (n_values, m1, ..., mN). No computed value is checked here, see
-test_numpy_engine_values.py.
+requires values of shape exactly (n_values, m1, ..., mN).
 """
 
 import numpy as np
 import pytest
 
-from stats_toolbox.numpy_engine.checks import NumpyEngineError
+from stats_toolbox.numpy_engine.checks import (
+    BroadcastError,
+    NumpyEngineError,
+    broadcast_with_shape,
+)
 from stats_toolbox.numpy_engine.convolution import (
     convolve_cf_values,
     convolve_pdf_values,
@@ -162,3 +166,40 @@ def test_convolve_pdf_values_grid_batch_is_aligned_on_the_values():
     assert convolve_pdf_values(_values((N, 3, 4)), grid).shape == (N, 3)
     with pytest.raises(ValueError):
         convolve_pdf_values(_values((N, 3, 4)), FourierGrid(np.zeros((3, 4)), 0.5, N))
+
+
+# Broadcast check
+
+
+@pytest.mark.parametrize(
+    "shape_x, shape_dist, expected",
+    [
+        ((), (), ()),
+        ((), (3,), (3,)),
+        ((5, 1), (3,), (5, 3)),
+        ((2, 5, 1, 1), (3, 4), (2, 5, 3, 4)),
+        ((0, 3), (3,), (0, 3)),
+    ],
+)
+def test_broadcast_with_shape(shape_x, shape_dist, expected):
+    """broadcast_with_shape returns the numpy broadcast shape of compatible shapes."""
+    assert broadcast_with_shape(shape_x, shape_dist) == expected
+
+
+def test_broadcast_error_names_both_shapes():
+    """Incompatible shapes raise a BroadcastError, subclass of ValueError, naming both shapes."""
+    with pytest.raises(BroadcastError) as info:
+        broadcast_with_shape((5,), (3,))
+    assert (
+        str(info.value)
+        == "Cannot broadcast x of shape (5,) with distribution of shape (3,)"
+    )
+    assert isinstance(info.value, ValueError)
+
+
+def test_broadcast_error_custom_labels():
+    """The labels of the error message can be customized."""
+    with pytest.raises(
+        BroadcastError, match="bounds of shape \\(2,\\) with baseline of shape \\(3,\\)"
+    ):
+        broadcast_with_shape((2,), (3,), x_label="bounds", dist_label="baseline")
