@@ -67,6 +67,18 @@ def test_interpolator_is_exact_on_affine_functions(x_grid):
     np.testing.assert_allclose(_affine_interpolator(x_grid)(x), 2 * x + OFFSETS)
 
 
+def test_interpolator_passes_through_grid_points():
+    """On a non-linear function, the interpolation passes through the grid points, and is linear between them."""
+    y_grid = np.sin(GRID_3)
+    interpolator = LinearInterpolator(GRID_3, y_grid)
+    # The last point is reached from the last segment, up to rounding
+    np.testing.assert_allclose(interpolator(GRID_3), y_grid, rtol=0, atol=1e-15)
+    middles = (GRID_3[1:] + GRID_3[:-1]) / 2
+    np.testing.assert_allclose(
+        interpolator(middles), (y_grid[1:] + y_grid[:-1]) / 2, rtol=0, atol=1e-15
+    )
+
+
 @pytest.mark.parametrize("shape", [(), (5,), (5, 3)])
 def test_interpolator_on_1d_grids(shape):
     """1D grids interpolate values of any shape exactly."""

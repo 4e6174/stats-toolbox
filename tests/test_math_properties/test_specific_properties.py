@@ -179,20 +179,6 @@ def test_linear_approx_of_uniform_is_exact():
         )
 
 
-def test_linear_approx_interpolates_grid():
-    """The approximation passes through the points of the grid, and is linear between them."""
-    normal = Normal(np.array([-2.0, 0.0, 1.0]), np.array([2.0, 1.0, 0.5]))
-    grid = np.linspace(-6, 6, 25)
-    values = normal.cdf(grid[:, None])  # (25, 3)
-    dist = LinearApproxDistribution((3,))
-    dist.set_method("cdf", grid, values)
-    np.testing.assert_allclose(dist.cdf(grid[:, None]), values, rtol=1e-15, atol=0)
-    middles = (grid[1:] + grid[:-1]) / 2
-    np.testing.assert_allclose(
-        dist.cdf(middles[:, None]), (values[1:] + values[:-1]) / 2, rtol=1e-14
-    )
-
-
 # Truncated
 
 

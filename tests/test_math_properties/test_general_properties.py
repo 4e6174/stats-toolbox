@@ -176,7 +176,11 @@ def test_moments_match_integrated_pdf(case, shape):
     np.testing.assert_allclose(dist.var, var, rtol=0, atol=case.precision.integral_atol)
 
 
-@pytest.mark.parametrize(("case", "shape"), cases_with(moments=True))
+# Without the shape (3, 4): sampling 1.2 million points is slow (Beta), and the shapes are tested elsewhere
+@pytest.mark.parametrize(
+    ("case", "shape"),
+    [param for param in cases_with(moments=True) if len(param.values[1]) < 2],
+)
 def test_moments_match_samples(case, shape):
     """mean and var match the empirical moments of a large sample, within 5 standard errors."""
     n = 100_000

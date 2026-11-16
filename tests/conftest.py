@@ -278,11 +278,6 @@ class Built:
         return self.case.factory(element_params(self.params, idx))
 
 
-@pytest.fixture(params=SHAPES, ids=lambda s: f"shape{s}")
-def shape(request):
-    return request.param
-
-
 @pytest.fixture(
     params=[(case, shape) for case in CASES for shape in case.shapes],
     ids=lambda param: f"{param[0].name}-shape{param[1]}",
