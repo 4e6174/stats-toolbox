@@ -12,6 +12,7 @@ import pytest
 from conftest import SHAPES
 
 from stats_toolbox.core import Distribution
+from stats_toolbox.non_parametric.core import KDEDistribution, LinearApproxDistribution
 from stats_toolbox.parametric.implem import Beta, Exponential, Gamma, Normal, Uniform
 
 
@@ -24,9 +25,11 @@ class Precision:
     # Finite difference of the cdf against the pdf
     derivative_atol: float = 1e-6
     # cdf(icdf(p)) against p
-    cdf_of_icdf_rtol: float = 1e-10
+    cdf_of_icdf_atol: float = 1e-12
     # icdf(cdf(x)) against x
-    icdf_of_cdf_rtol: float = 1e-8
+    icdf_of_cdf_atol: float = 1e-10
+    # Probabilities at which the icdf is tested, narrower when the tails are coarsely approximated
+    p_range: tuple[float, float] = (0.001, 0.999)
 
 
 @dataclass
@@ -64,6 +67,47 @@ def make_gamma(shape: tuple) -> Gamma:
 def make_beta(shape: tuple) -> Beta:
     rng = np.random.default_rng(0)
     return Beta(rng.uniform(2, 5, size=shape), rng.uniform(2, 5, size=shape))
+
+
+def make_kde(shape: tuple) -> KDEDistribution:
+    rng = np.random.default_rng(0)
+    return KDEDistribution(
+        rng.normal(size=(50, *shape)), rng.uniform(0.3, 0.8, size=shape)
+    )
+
+
+def make_linear_shared_grid(shape: tuple) -> LinearApproxDistribution:
+    """Discretization of make_normal, on grids shared by all the elements"""
+    normal = make_normal(shape)
+    points = (-1, *(1,) * len(shape))  # grid on a leading axis
+    x = np.linspace(-15, 15, 401)
+    p = np.linspace(0.001, 0.999, 201)
+    t = np.arange(-200, 201) * 0.05  # holds t = 0 exactly
+    dist = LinearApproxDistribution(shape)
+    dist.set_method("pdf", x, normal.pdf(x.reshape(points)))
+    dist.set_method("cdf", x, normal.cdf(x.reshape(points)))
+    dist.set_method("icdf", p, normal.icdf(p.reshape(points)))
+    dist.set_method("cf", t, normal.cf(t.reshape(points)))
+    dist.set_property("mean", normal.mean)
+    dist.set_property("var", normal.var)
+    return dist
+
+
+def make_linear_per_element_grid(shape: tuple) -> LinearApproxDistribution:
+    """Discretization of make_normal, on grids of shape (n_grid, *shape) adapted to each element"""
+    normal = make_normal(shape)
+    points = (-1, *(1,) * len(shape))  # grid on a leading axis
+    x = normal.mean + np.sqrt(normal.var) * np.linspace(-8, 8, 201).reshape(points)
+    p = np.broadcast_to(np.linspace(0.001, 0.999, 201).reshape(points), (201, *shape))
+    t = np.broadcast_to((np.arange(-200, 201) * 0.05).reshape(points), (401, *shape))
+    dist = LinearApproxDistribution(shape)
+    dist.set_method("pdf", x, normal.pdf(x))
+    dist.set_method("cdf", x, normal.cdf(x))
+    dist.set_method("icdf", p, normal.icdf(p))
+    dist.set_method("cf", t, normal.cf(t))
+    dist.set_property("mean", normal.mean)
+    dist.set_property("var", normal.var)
+    return dist
 
 
 PROPERTY_CASES = [
@@ -107,6 +151,45 @@ PROPERTY_CASES = [
         mass=(0.0, 1.0),
         methods={"pdf", "cdf", "icdf", "moments"},
     ),
+    # 50 samples ~ N(0, 1), kernel std in [0.3, 0.8]. No icdf
+    PropertyCase(
+        name="kde",
+        make=make_kde,
+        support=(-np.inf, np.inf),
+        mass=(-15.0, 15.0),
+        methods={"pdf", "cdf", "cf", "moments"},
+    ),
+    # Approximations of the parameters of `normal`. The derivative of the piecewise linear cdf is a staircase.
+    # The icdf grid is coarse in the tails: icdf is tested on [0.01, 0.99], with errors ~6e-4 on p, amplified
+    # up to ~1.3e-2 on x by the slope of icdf
+    PropertyCase(
+        name="linear_shared_grid",
+        make=make_linear_shared_grid,
+        support=(-np.inf, np.inf),
+        mass=(-15.0, 15.0),
+        methods={"pdf", "cdf", "icdf", "cf", "moments"},
+        precision=Precision(
+            derivative_atol=3e-2,
+            cdf_of_icdf_atol=1e-3,
+            icdf_of_cdf_atol=2e-2,
+            p_range=(0.01, 0.99),
+        ),
+    ),
+    # Same, and the grid step up to 0.12 for std 1.5 biases the variance of the interpolated pdf by ~2e-3
+    PropertyCase(
+        name="linear_per_element_grid",
+        make=make_linear_per_element_grid,
+        support=(-np.inf, np.inf),
+        mass=(-15.0, 15.0),
+        methods={"pdf", "cdf", "icdf", "cf", "moments"},
+        precision=Precision(
+            integral_atol=5e-3,
+            derivative_atol=3e-2,
+            cdf_of_icdf_atol=1e-3,
+            icdf_of_cdf_atol=2e-2,
+            p_range=(0.01, 0.99),
+        ),
+    ),
 ]
 
 
@@ -140,7 +223,7 @@ def wide_grid(case: PropertyCase) -> np.ndarray:
 
 def fine_grid(case: PropertyCase) -> np.ndarray:
     """Fine grid on the interval holding the mass, for numerical integration"""
-    return np.linspace(*case.mass, 200_001)
+    return np.linspace(*case.mass, 20_001)
 
 
 # cdf
@@ -233,18 +316,18 @@ def test_pdf_is_derivative_of_cdf(case, shape):
 def test_icdf_inverts_cdf(case, shape):
     """cdf(icdf(p)) = p for p in (0, 1), and icdf(cdf(x)) = x for x = icdf(p) in the support."""
     dist = build(case, shape)
-    p = column(np.linspace(0.001, 0.999, 999), shape)
+    p = column(np.linspace(*case.precision.p_range, 999), shape)
     x = dist.icdf(p)
     lower, upper = case.support
     assert np.all((x >= lower) & (x <= upper))
     np.testing.assert_allclose(
         dist.cdf(x),
         np.broadcast_to(p, x.shape),
-        rtol=case.precision.cdf_of_icdf_rtol,
-        atol=1e-12,
+        rtol=0,
+        atol=case.precision.cdf_of_icdf_atol,
     )
     np.testing.assert_allclose(
-        dist.icdf(dist.cdf(x)), x, rtol=case.precision.icdf_of_cdf_rtol, atol=1e-10
+        dist.icdf(dist.cdf(x)), x, rtol=0, atol=case.precision.icdf_of_cdf_atol
     )
 
 
