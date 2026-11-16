@@ -11,6 +11,11 @@ import numpy as np
 import pytest
 from conftest import SHAPES
 
+from stats_toolbox.condition.core import (
+    Bounds,
+    CensoredDistribution,
+    TruncatedDistribution,
+)
 from stats_toolbox.core import Distribution
 from stats_toolbox.non_parametric.core import KDEDistribution, LinearApproxDistribution
 from stats_toolbox.parametric.implem import Beta, Exponential, Gamma, Normal, Uniform
@@ -110,6 +115,14 @@ def make_linear_per_element_grid(shape: tuple) -> LinearApproxDistribution:
     return dist
 
 
+def make_truncated_normal(shape: tuple) -> TruncatedDistribution:
+    return TruncatedDistribution(make_normal(shape), Bounds(-1.0, 2.0))
+
+
+def make_censored_normal(shape: tuple) -> CensoredDistribution:
+    return CensoredDistribution(make_normal(shape), Bounds(-1.0, 1.0))
+
+
 PROPERTY_CASES = [
     # mean in [0.5, 2]
     PropertyCase(
@@ -189,6 +202,22 @@ PROPERTY_CASES = [
             icdf_of_cdf_atol=2e-2,
             p_range=(0.01, 0.99),
         ),
+    ),
+    # Parameters of `normal`, truncated to [-1, 2]
+    PropertyCase(
+        name="truncated_normal",
+        make=make_truncated_normal,
+        support=(-1.0, 2.0),
+        mass=(-1.0, 2.0),
+        methods={"pdf", "cdf", "icdf"},
+    ),
+    # Parameters of `normal`, censored to [-1, 1]: atoms at the bounds, no pdf
+    PropertyCase(
+        name="censored_normal",
+        make=make_censored_normal,
+        support=(-1.0, 1.0),
+        mass=(-1.0, 1.0),
+        methods={"cdf", "icdf"},
     ),
 ]
 
@@ -313,13 +342,25 @@ def test_pdf_is_derivative_of_cdf(case, shape):
 
 
 @pytest.mark.parametrize(("case", "shape"), cases_with("cdf", "icdf"))
-def test_icdf_inverts_cdf(case, shape):
-    """cdf(icdf(p)) = p for p in (0, 1), and icdf(cdf(x)) = x for x = icdf(p) in the support."""
+def test_icdf_is_generalized_inverse(case, shape):
+    """icdf takes values in the support, and is the generalized inverse of the cdf, which holds even when the
+    cdf jumps: cdf(icdf(p)) >= p, and icdf(cdf(x)) <= x for x = icdf(p)."""
     dist = build(case, shape)
     p = column(np.linspace(*case.precision.p_range, 999), shape)
     x = dist.icdf(p)
     lower, upper = case.support
     assert np.all((x >= lower) & (x <= upper))
+    assert np.all(dist.cdf(x) >= p - case.precision.cdf_of_icdf_atol)
+    assert np.all(dist.icdf(dist.cdf(x)) <= x + case.precision.icdf_of_cdf_atol)
+
+
+# A density makes the cdf continuous, and its inverse exact
+@pytest.mark.parametrize(("case", "shape"), cases_with("pdf", "cdf", "icdf"))
+def test_icdf_inverts_cdf(case, shape):
+    """cdf(icdf(p)) = p for p in (0, 1), and icdf(cdf(x)) = x for x = icdf(p)."""
+    dist = build(case, shape)
+    p = column(np.linspace(*case.precision.p_range, 999), shape)
+    x = dist.icdf(p)
     np.testing.assert_allclose(
         dist.cdf(x),
         np.broadcast_to(p, x.shape),
