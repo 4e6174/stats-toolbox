@@ -1,7 +1,6 @@
-"""Values computed by the numpy engine: search results, interpolation, NaN propagation, Fourier transforms
+"""
+Values computed by the numpy engine: search results, interpolation, NaN propagation, Fourier transforms
 and convolution.
-
-Accepted and refused shapes are checked in test_numpy_engine_shapes.py.
 """
 
 import numpy as np

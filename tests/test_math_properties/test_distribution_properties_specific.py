@@ -1,9 +1,5 @@
-"""Properties proper to one parametric distribution.
-
-The properties shared by all the distributions are checked in test_distribution_properties_general.py, on
-parameters for which the pdf is smooth. This file checks the relations of each distribution with other
-distributions or with itself (special parameters, memorylessness, scale change, stability under sum, symmetry),
-including shapes below 1.
+"""
+Specific properties of each distribution.
 """
 
 import numpy as np

@@ -1,9 +1,5 @@
-"""Mathematical properties shared by all the parametric distributions.
-
-Each property is checked on Exponential, Normal, Gamma and Beta for every shape of SHAPES, and on Uniform, whose shape
-is always (). The points are given on a leading axis of shape (n, 1, ..., 1), shared by all the elements of the
-distribution. The properties and reference values proper to one distribution are checked in
-test_distribution_properties_specific.py, the accuracy of LinearApprox in test_distribution_values.py.
+"""
+Mathematical properties shared by all distributions. Tested with parametric distributions.
 """
 
 from collections.abc import Callable

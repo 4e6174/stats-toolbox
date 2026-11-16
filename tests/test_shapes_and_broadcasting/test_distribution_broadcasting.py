@@ -1,9 +1,9 @@
-"""Broadcasting rule of the distributions.
+"""
+Broadcasting rule of the distributions.
 
 The public methods broadcast their argument with the distribution shape following numpy rules, see
 docs/broadcasting.md. These tests check the output shapes and types, the alignment of the points of x with the
-elements of the distribution, and the shape errors. The accuracy of the computed values is checked in
-test_distribution_values.py.
+elements of the distribution, and the shape errors.
 """
 
 import numpy as np

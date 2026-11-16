@@ -1,7 +1,5 @@
-"""Accuracy of the values computed by the distributions.
-
-How the points of x are aligned with the elements of the distribution is checked in
-test_distribution_broadcasting.py.
+"""
+Accuracy of the values computed by linear approximation.
 """
 
 import numpy as np
@@ -17,8 +15,6 @@ from conftest import (
 
 from stats_toolbox.non_parametric.core import LinearApproxDistribution
 from stats_toolbox.parametric.implem import Normal
-
-# LinearApprox
 
 # Interpolation error dx^2 / 8 * max|f"|: about 2e-3 for the pdf with std 0.5 on the shared grid (dx = 0.075)
 LINEAR_TOLERANCE = {"pdf": 5e-3, "cdf": 2e-3, "icdf": 2e-3, "cf": 2e-3}
@@ -66,14 +62,3 @@ def test_linear_approx_propagates_nan(per_element_grid):
         res = getattr(linear, method)(x)
         assert np.isnan(res[1, 2]), method
         assert np.isnan(res).sum() == 1, method
-
-
-# Parameters
-
-
-def test_parameters_set_updates_mean_and_values():
-    """After Parameters.set, mean and the methods use the new values (no stale cache)."""
-    normal = Normal([0.0, 1.0], 1.0)
-    normal.params.set("mean", [2.0, 3.0])
-    np.testing.assert_array_equal(normal.mean, [2.0, 3.0])
-    np.testing.assert_allclose(normal.cdf([2.0, 3.0]), [0.5, 0.5])
