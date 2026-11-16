@@ -1,5 +1,5 @@
 """
-Shape contract of the numpy engine: accepted and refused shapes.
+Interface of the numpy engine: accepted and refused shapes, and shape checks.
 
 The axis of the points is never guessed: a 1D grid accepts values of any shape, a grid (n_grid, m1, ..., mN)
 requires values of shape exactly (n_values, m1, ..., mN).

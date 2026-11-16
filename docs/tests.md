@@ -16,13 +16,13 @@ Each folder answers one question:
 
 | Folder | Question | Content |
 |---|---|---|
-| `test_shapes_and_broadcasting/` | Is the output of the right shape and type, and are shape errors raised? | `test_distribution_broadcasting.py`: broadcasting rule of the distributions (see [broadcasting.md](broadcasting.md)), bounds enlarging the shape. `test_distribution_api.py`: output types, parameters and setters, mean and var, sampling, handling of the input. `test_numpy_engine_shapes.py`: shapes accepted and refused by the numpy engine |
+| `test_interface/` | Do the objects respect their interface: shapes, types, errors, inputs accepted? | `test_distribution_broadcasting.py`: broadcasting rule of the distributions (see [broadcasting.md](broadcasting.md)), bounds enlarging the shape. `test_distribution_interface.py`: output types, parameters and setters, mean and var, sampling, handling of the input. `test_numpy_engine_interface.py`: shapes accepted and refused by the numpy engine, shape checks |
 | `test_computations/` | Are the values right, against a reference? | Values of the numpy engine (search, interpolation, Fourier, convolution), accuracy of LinearApprox against the Normal it discretizes |
 | `test_math_properties/` | Are the methods consistent with each other, and does each distribution satisfy its defining identities? | `test_general_properties.py`: properties shared by all distributions. `test_specific_properties.py`: one or two identities per distribution |
 
 ## 2. The catalog of distributions
 
-`tests/conftest.py` holds `CASES`, the single list of distributions used by the shape, broadcasting and general property tests. A `Case` declares:
+`tests/conftest.py` holds `CASES`, the single list of distributions used by the interface and general property tests. A `Case` declares:
 
 | Field | Meaning |
 |---|---|
@@ -45,11 +45,11 @@ Two ways to use the catalog:
 
 ## 3. Adding a distribution
 
-1. **Add a `Case` to `CASES`.** The shapes, broadcasting and general properties are then tested on it, without writing any test.
+1. **Add a `Case` to `CASES`.** The interface and general properties are then tested on it, without writing any test.
    - Choose parameters in a moderate range, and note it in a comment if it constrains `mass`.
    - Set `support` and `mass`. `mass` must hold all the mass for every parameter drawn: the integrals of the pdf are computed on it.
    - For an approximated distribution, start with the default `Precision`, look at the errors of the failing properties, and relax only those, with a comment explaining where the error comes from and the value measured.
-   - A case that is only meant for the shapes and broadcasting (for instance bounds that differ per element) keeps `mass=None`.
+   - A case that is only meant for the interface tests (for instance bounds that differ per element) keeps `mass=None`.
 2. **Add one or two tests to `test_specific_properties.py`.** Aim at the identity that defines the distribution, or a known limit case: Gamma of shape 1 is an Exponential, a KDE is a mixture of normals, a censored distribution has atoms at its bounds. Use small explicit parameters, without the catalog.
 3. **If the distribution computes values by a numerical method**, add a test of accuracy against a reference in `test_computations/`.
 
@@ -70,7 +70,7 @@ Add it only if it holds for every distribution providing these methods. If its t
 ## 5. Adding a function to the numpy engine
 
 - Values: `test_computations/test_numpy_engine_computations.py`, on inputs whose result is known exactly (affine functions, normal distributions).
-- Shapes and errors: `test_shapes_and_broadcasting/test_numpy_engine_shapes.py`.
+- Shapes and errors: `test_interface/test_numpy_engine_interface.py`.
 
 ## 6. Conventions
 
@@ -78,5 +78,5 @@ Add it only if it holds for every distribution providing these methods. If its t
 - **Tolerances are justified.** A tolerance other than the default comes with a comment giving the source of the error and the value measured.
 - **Randomness is seeded.** Parameters are drawn with `np.random.default_rng(0)`. `Distribution.sample` draws from the global numpy generator: call `np.random.seed(0)` before it.
 - **Statistical tests use 5 standard errors**, with the standard error written explicitly (for instance `5 * std / sqrt(n)` for a mean).
-- **No check of computed values in `test_shapes_and_broadcasting/`.** Values are only compared there to check where they land: a batched element against the same element built on its own, a broadcast mean against its source. The accuracy of a value belongs to `test_computations/`.
-- **Shapes are tested once.** The tests of `test_math_properties/` and `test_computations/` do not need to cross every shape of the input: the broadcasting tests already cover them.
+- **No check of computed values in `test_interface/`.** Values are only compared there to check where they land: a batched element against the same element built on its own, a broadcast mean against its source. The accuracy of a value belongs to `test_computations/`.
+- **Shapes are tested once.** The tests of `test_math_properties/` and `test_computations/` do not need to cross every shape of the input: the interface tests already cover them.

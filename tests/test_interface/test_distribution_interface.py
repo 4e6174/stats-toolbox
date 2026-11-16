@@ -1,5 +1,5 @@
 """
-API of the distributions: output types, parameters and setters, mean and var, sampling, handling of the input.
+Interface of the distributions: output types, parameters and setters, mean and var, sampling, handling of the input.
 """
 
 import numpy as np
