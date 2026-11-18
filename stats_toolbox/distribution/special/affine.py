@@ -30,7 +30,7 @@ class AffineTransformationDistribution(Distribution):
         self.scale = scale
         params_shape = broadcast_with_shape(
             np.asarray(loc).shape,
-            np.Asarray(scale).shape,
+            np.asarray(scale).shape,
             x_label="loc",
             y_label="scale",
         )
@@ -44,6 +44,14 @@ class AffineTransformationDistribution(Distribution):
     @property
     def shape(self) -> Shape:
         return self._shape
+
+    @property
+    def mean(self) -> BroadcastableFloat:
+        return self.scale * self.baseline_distribution.mean + self.loc
+
+    @property
+    def var(self) -> BroadcastableFloat:
+        return (self.scale**2) * self.baseline_distribution.var
 
     def _pdf(self, x: Value) -> Density:
         return self.baseline_distribution.pdf((x - self.loc) / self.scale) / np.abs(

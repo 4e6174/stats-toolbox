@@ -19,6 +19,7 @@ from stats_toolbox.distribution import (
     Normal,
     Uniform,
 )
+from stats_toolbox.distribution.special.affine import AffineTransformationDistribution
 from stats_toolbox.distribution.special.bounds import (
     Bounds,
     CensoredDistribution,
@@ -80,6 +81,13 @@ def bounds_params(rng, shape):
     return {
         "lower": np.asarray(rng.uniform(-2, 0, size=shape)),
         "upper": np.asarray(rng.uniform(0.5, 3, size=shape)),
+    }
+
+
+def affine_params(rng, shape):
+    return {
+        "loc": np.asarray(rng.uniform(-10, 10, size=shape)),
+        "scale": np.asarray(rng.uniform(-3, 3, size=shape)),
     }
 
 
@@ -262,6 +270,15 @@ CASES = [
         make_params=bounds_params,
         methods=("cdf", "icdf"),
         moments=False,
+    ),
+    Case(
+        name="affine_uniform",
+        factory=lambda p: AffineTransformationDistribution(
+            Uniform(), p["loc"], p["scale"]
+        ),
+        make_params=affine_params,
+        methods=("pdf", "cdf", "icdf", "cf"),
+        moments=True,
     ),
 ]
 
