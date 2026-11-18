@@ -13,11 +13,11 @@ from scipy.special import (
 )
 
 from stats_toolbox import labels
-from stats_toolbox.parametric.core import (
+from stats_toolbox.distribution.parametric.core import (
     Parameters,
     ParametricDistribution,
-    support,
 )
+from stats_toolbox.distribution.utils import support
 from stats_toolbox.typing import (
     BroadcastableFloat,
     CharacteristicValue,
@@ -30,6 +30,8 @@ from stats_toolbox.typing import (
 
 @support(lower=0.0)
 class Exponential(ParametricDistribution):
+    """Exponential distribution"""
+
     def __init__(self, mean: BroadcastableFloat):
 
         self.params = Parameters({labels.MEAN: mean})
@@ -57,7 +59,7 @@ class Exponential(ParametricDistribution):
 
 @support(lower=0.0, upper=1.0)
 class Uniform(ParametricDistribution):
-    """Uniform distribution on [0, 1], without parameters: its shape is ()"""
+    """Uniform distribution on [0, 1], without parameters"""
 
     def __init__(self):
         self.params = Parameters({})
@@ -85,6 +87,8 @@ class Uniform(ParametricDistribution):
 
 
 class Normal(ParametricDistribution):
+    """Gaussian/Normal distribution"""
+
     def __init__(self, mean: BroadcastableFloat, std: BroadcastableFloat):
         self.params = Parameters({labels.MEAN: mean, labels.STD: std})
 
@@ -114,10 +118,7 @@ class Normal(ParametricDistribution):
 @support(lower=0.0)
 class Gamma(ParametricDistribution):
     """
-    Gamma distribution of shape alpha > 0 and scale theta > 0 (not rate), of mean alpha * theta.
-
-    At x = 0, the pdf is +inf for alpha < 1, 1 / theta for alpha = 1 and 0 for alpha > 1.
-    The parameters are not validated: non-positive values give nan or meaningless results.
+    Gamma distribution of shape alpha > 0 and scale theta > 0 (not rate)
     """
 
     def __init__(self, alpha: BroadcastableFloat, theta: BroadcastableFloat):
@@ -160,13 +161,7 @@ class Gamma(ParametricDistribution):
 @support(lower=0.0, upper=1.0)
 class Beta(ParametricDistribution):
     """
-    Beta distribution of shapes alpha > 0 and beta > 0 on [0, 1], of mean alpha / (alpha + beta).
-
-    At x = 0, the pdf is +inf for alpha < 1, beta for alpha = 1 and 0 for alpha > 1. Symmetrically at x = 1,
-    it is +inf for beta < 1, alpha for beta = 1 and 0 for beta > 1.
-    The characteristic function is not available: its closed form 1F1(alpha; alpha + beta; it) is not accurate
-    in scipy.special.hyp1f1 for a complex argument as soon as alpha + beta or |t| is large.
-    The parameters are not validated: non-positive values give nan or meaningless results.
+    Beta distribution of shapes alpha > 0 and beta > 0 on [0, 1]
     """
 
     def __init__(self, alpha: BroadcastableFloat, beta: BroadcastableFloat):

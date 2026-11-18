@@ -40,11 +40,9 @@ class Bounds:
 
 
 class BoundedDistribution(Distribution):
-    """Baseline distribution conditioned by bounds.
-
-    The bounds broadcast with the baseline distribution and can enlarge it: element [i, j, ...] is the
-    baseline element of the same index (right-aligned) conditioned by the bounds [i, j, ...]. Elements of an
-    enlarged baseline are independent copies.
+    """
+    Baseline distribution conditioned by bounds.
+    The bounds broadcast with the baseline distribution and can enlarge it.
     """
 
     baseline_distribution: Distribution
@@ -87,6 +85,8 @@ class BoundedDistribution(Distribution):
 
 
 class TruncatedDistribution(BoundedDistribution):
+    """Truncated Distribution (example : X | X>a)"""
+
     def __init__(self, distribution: Distribution, bounds: Bounds):
         super().__init__(distribution, bounds)
         if not np.all(self.mass > 0):
@@ -130,6 +130,8 @@ class TruncatedDistribution(BoundedDistribution):
 
 
 class CensoredDistribution(BoundedDistribution):
+    """Censored Distribution (example : min(X,a))"""
+
     @property
     def mean(self) -> BroadcastableFloat:
         raise NotImplementedError(

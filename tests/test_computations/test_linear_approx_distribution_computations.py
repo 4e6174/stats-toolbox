@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from conftest import ALL_METHODS, linear_approx, make_input, normal_params
 
-from stats_toolbox.parametric.implem import Normal
+from stats_toolbox.distribution.parametric.implem import Normal
 
 # Interpolation error dx^2 / 8 * max|f"|: about 2e-3 for the pdf with std 0.5 on the shared grid (dx = 0.075)
 LINEAR_TOLERANCE = {"pdf": 5e-3, "cdf": 2e-3, "icdf": 2e-3, "cf": 2e-3}

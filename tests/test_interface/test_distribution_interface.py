@@ -5,12 +5,12 @@ Interface of the distributions: output types, parameters and setters, mean and v
 import numpy as np
 import pytest
 from conftest import Built, make_input
+from stats_toolbox.distribution.non_parametric.core import LinearApproxDistribution
 
 from stats_toolbox.core import Distribution
-from stats_toolbox.non_parametric.core import LinearApproxDistribution
+from stats_toolbox.distribution.parametric.core import Parameters
+from stats_toolbox.distribution.parametric.implem import Exponential, Normal
 from stats_toolbox.numpy_engine.checks import NumpyEngineError
-from stats_toolbox.parametric.core import Parameters
-from stats_toolbox.parametric.implem import Exponential, Normal
 
 # Output types
 

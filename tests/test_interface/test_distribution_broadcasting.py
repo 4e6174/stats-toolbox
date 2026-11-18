@@ -9,15 +9,18 @@ the distribution, the shape errors, and the bounds of truncated and censored dis
 import numpy as np
 import pytest
 from conftest import X_KINDS, Built, make_input, x_shape_of
+from stats_toolbox.distribution.non_parametric.core import (
+    KDEDistribution,
+    LinearApproxDistribution,
+)
 
-from stats_toolbox.condition.core import (
+from stats_toolbox.distribution.parametric.implem import Normal
+from stats_toolbox.distribution.special.bounds import (
     Bounds,
     CensoredDistribution,
     TruncatedDistribution,
 )
-from stats_toolbox.non_parametric.core import KDEDistribution, LinearApproxDistribution
 from stats_toolbox.numpy_engine.checks import BroadcastError
-from stats_toolbox.parametric.implem import Normal
 
 # Output shape
 
