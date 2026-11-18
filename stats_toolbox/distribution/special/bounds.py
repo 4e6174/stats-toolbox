@@ -26,10 +26,7 @@ class Bounds:
         object.__setattr__(self, "lower", np.asarray(self.lower, dtype=np.float64))
         object.__setattr__(self, "upper", np.asarray(self.upper, dtype=np.float64))
         broadcast_with_shape(
-            self.lower.shape,
-            self.upper.shape,
-            x_label="lower bound",
-            y_label="upper bound",
+            (self.lower.shape, self.upper.shape), ("lower bound", "upper bound")
         )
         if not np.all(self.lower < self.upper):
             raise ValueError("Lower bound must be strictly lesser than upper bound")
@@ -53,10 +50,7 @@ class BoundedDistribution(Distribution):
         self.baseline_distribution = distribution
         self.bounds = bounds
         self._shape = broadcast_with_shape(
-            bounds.shape,
-            distribution.shape,
-            x_label="bounds",
-            y_label="baseline distribution",
+            (bounds.shape, distribution.shape), ("bounds", "baseline distribution")
         )
 
     @property

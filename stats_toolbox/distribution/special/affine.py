@@ -31,16 +31,11 @@ class AffineTransformationDistribution(Distribution):
         self.loc = loc
         self.scale = scale
         params_shape = broadcast_with_shape(
-            np.asarray(loc).shape,
-            np.asarray(scale).shape,
-            x_label="loc",
-            y_label="scale",
+            (np.asarray(loc).shape, np.asarray(scale).shape), ("loc", "scale")
         )
         self._shape = broadcast_with_shape(
-            params_shape,
-            distribution.shape,
-            x_label="loc and scale",
-            y_label="baseline distribution",
+            (params_shape, distribution.shape),
+            ("loc and scale", "baseline distribution"),
         )
 
     @property

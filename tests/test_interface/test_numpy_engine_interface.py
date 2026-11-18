@@ -183,23 +183,14 @@ def test_convolve_pdf_values_grid_batch_is_aligned_on_the_values():
 )
 def test_broadcast_with_shape(shape_x, shape_dist, expected):
     """broadcast_with_shape returns the numpy broadcast shape of compatible shapes."""
-    assert broadcast_with_shape(shape_x, shape_dist) == expected
+    assert broadcast_with_shape((shape_x, shape_dist), ("", "")) == expected
 
 
-def test_broadcast_error_names_both_shapes():
+def test_broadcast_with_shapes_error_case():
     """Incompatible shapes raise a BroadcastError, subclass of ValueError, naming both shapes."""
     with pytest.raises(BroadcastError) as info:
-        broadcast_with_shape((5,), (3,))
+        broadcast_with_shape(((5,), (3,)), ("x", "y"))
     assert (
-        str(info.value)
-        == "Cannot broadcast x of shape (5,) with distribution of shape (3,)"
+        str(info.value) == "Cannot broadcast together: x of shape (5,), y of shape (3,)"
     )
     assert isinstance(info.value, ValueError)
-
-
-def test_broadcast_error_custom_labels():
-    """The labels of the error message can be customized."""
-    with pytest.raises(
-        BroadcastError, match="bounds of shape \\(2,\\) with baseline of shape \\(3,\\)"
-    ):
-        broadcast_with_shape((2,), (3,), x_label="bounds", y_label="baseline")

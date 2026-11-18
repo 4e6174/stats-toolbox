@@ -50,7 +50,7 @@ class Distribution(ABC):
         return self._evaluate(self._cf, t)
 
     def _evaluate(
-        self, method: Callable[[NDArray[np.float64]], NDArray], x: Value
+        self, method: Callable[[NDArray[np.float64]], NDArray], x: NDArray
     ) -> NDArray | np.generic:
         """Broadcast x with the shape of the distribution, and apply a private method on it.
 
@@ -58,7 +58,7 @@ class Distribution(ABC):
         to the output shape if it is smaller.
         """
         x = np.asarray(x, dtype=np.float64)
-        out = broadcast_with_shape(x.shape, self.shape)
+        out = broadcast_with_shape((x.shape, self.shape), ("input", "distrib"))
         res = np.asarray(method(np.broadcast_to(x, out)))
         if res.shape != out or not res.flags.writeable:
             # Copy: the output is a writable array, not a read-only view

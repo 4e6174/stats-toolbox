@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from typing import Literal
 
 import numpy as np
@@ -15,19 +16,14 @@ class BroadcastError(ValueError):
 
 
 def broadcast_with_shape(
-    shape_x: Shape,
-    shape_y: Shape,
-    x_label: str = "x",
-    y_label: str = "distribution",
+    shapes: Sequence[Shape],
+    labels: Sequence[str] = ["x", "distribution"],
 ) -> Shape:
-    """Broadcast two shapes, following numpy rules.
-    By default, consider the case of an input x with the shape of a distribution.
+    """Broadcast of objects with shapes, following numpy rules.
 
     Args:
-        shape_x (Shape): Shape of the input
-        shape_y (Shape): Shape of the distribution
-        x_label (str): Name of the input, used in the error message
-        y_label (str): Name of the distribution, used in the error message
+        shapes (Sequence[Shape]): Shapes to broadcast
+        labels (Sequence[str]): Names of the objects, for reference in the error
 
     Returns:
         Shape: Broadcast shape
@@ -36,10 +32,13 @@ def broadcast_with_shape(
         BroadcastError: The shapes are not broadcastable
     """
     try:
-        return np.broadcast_shapes(shape_x, shape_y)
+        return np.broadcast_shapes(*shapes)
     except ValueError as error:
+        list_shapes = [
+            f"{label} of shape {shape}" for label, shape in zip(labels, shapes)
+        ]
         raise BroadcastError(
-            f"Cannot broadcast {x_label} of shape {tuple(shape_x)} with {y_label} of shape {tuple(shape_y)}"
+            "Cannot broadcast together: " + ", ".join(list_shapes)
         ) from error
 
 
