@@ -4,13 +4,20 @@ Specific properties of each distribution.
 
 import numpy as np
 
-from stats_toolbox.condition.core import (
+from stats_toolbox.distribution import (
+    Beta,
+    Exponential,
+    Gamma,
+    KDEDistribution,
+    LinearApproxDistribution,
+    Normal,
+    Uniform,
+)
+from stats_toolbox.distribution.special.bounds import (
     Bounds,
     CensoredDistribution,
     TruncatedDistribution,
 )
-from stats_toolbox.non_parametric.core import KDEDistribution, LinearApproxDistribution
-from stats_toolbox.parametric.implem import Beta, Exponential, Gamma, Normal, Uniform
 
 
 def leading(values) -> np.ndarray:

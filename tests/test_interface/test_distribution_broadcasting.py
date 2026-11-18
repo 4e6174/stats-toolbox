@@ -10,14 +10,17 @@ import numpy as np
 import pytest
 from conftest import X_KINDS, Built, make_input, x_shape_of
 
-from stats_toolbox.condition.core import (
+from stats_toolbox.distribution import (
+    KDEDistribution,
+    LinearApproxDistribution,
+    Normal,
+)
+from stats_toolbox.distribution.special.bounds import (
     Bounds,
     CensoredDistribution,
     TruncatedDistribution,
 )
-from stats_toolbox.non_parametric.core import KDEDistribution, LinearApproxDistribution
 from stats_toolbox.numpy_engine.checks import BroadcastError
-from stats_toolbox.parametric.implem import Normal
 
 # Output shape
 
