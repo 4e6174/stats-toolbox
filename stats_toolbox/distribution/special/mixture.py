@@ -1,0 +1,137 @@
+from collections.abc import Sequence
+
+import numpy as np
+from numpy.typing import NDArray
+
+from stats_toolbox.core import Distribution
+from stats_toolbox.numpy_engine.checks import broadcast_with_shape
+from stats_toolbox.typing import (
+    BroadcastableFloat,
+    CharacteristicValue,
+    Density,
+    Frequency,
+    Probability,
+    Shape,
+    Value,
+)
+
+
+class MixtureDistribution(Distribution):
+    """Mixture of K distributions"""
+
+    distributions: list[Distribution]
+    weights: NDArray[np.float64]  # (*weights_shape, K), components on the last axis
+    _shape: Shape
+
+    def __init__(
+        self,
+        distributions: Sequence[Distribution],
+        weights: Sequence[BroadcastableFloat],
+    ):
+        if len(distributions) == 0:
+            raise ValueError("A mixture needs at least one distribution")
+        if len(weights) != len(distributions):
+            raise ValueError(
+                f"Expected one weight per distribution, got {len(weights)} weights "
+                f"for {len(distributions)} distributions"
+            )
+
+        self.distributions = list(distributions)
+        self.weights = self._normalize_weights(weights)
+
+        labels = [
+            f"distribution {i} ({type(distrib).__name__})"
+            for i, distrib in enumerate(self.distributions)
+        ]
+        self._shape = broadcast_with_shape(
+            [distrib.shape for distrib in self.distributions]
+            + [self.weights.shape[:-1]],
+            labels + ["weights"],
+        )
+
+    @staticmethod
+    def _normalize_weights(
+        weights: Sequence[BroadcastableFloat],
+    ) -> NDArray[np.float64]:
+        """Stack the weights along a last axis of size K, check them, and normalize them over this axis"""
+        arrays = [np.asarray(weight, dtype=np.float64) for weight in weights]
+        weights_shape = broadcast_with_shape(
+            [array.shape for array in arrays],
+            [f"weight {i}" for i in range(len(arrays))],
+        )
+        stacked = np.stack(
+            [np.broadcast_to(array, weights_shape) for array in arrays], axis=-1
+        )
+
+        if not np.isfinite(stacked).all():
+            raise ValueError("Weights must be finite")
+        if (stacked < 0).any():
+            raise ValueError("Weights must be non-negative")
+        total = stacked.sum(axis=-1, keepdims=True)
+        if (total <= 0).any():
+            raise ValueError(
+                "Weights must have a strictly positive sum over the distributions, for each element"
+            )
+
+        return stacked / total
+
+    def _average_over_weights(self, values: list[BroadcastableFloat]) -> NDArray:
+        """Weighted average of one value per distribution."""
+        stacked = np.stack(np.broadcast_arrays(*values), axis=-1)
+        return (self.weights * stacked).sum(axis=-1)
+
+    @property
+    def shape(self) -> Shape:
+        return self._shape
+
+    @property
+    def mean(self) -> BroadcastableFloat:
+        return self._average_over_weights(
+            [distrib.mean for distrib in self.distributions]
+        )
+
+    @property
+    def var(self) -> BroadcastableFloat:
+        intra_var = self._average_over_weights(
+            [distrib.var for distrib in self.distributions]
+        )
+        overall_mean = self.mean
+        extra_var = self._average_over_weights(
+            [(distrib.mean - overall_mean) ** 2 for distrib in self.distributions]
+        )
+        return intra_var + extra_var
+
+    def _pdf(self, x: Value) -> Density:
+        return self._average_over_weights(
+            [distrib.pdf(x) for distrib in self.distributions]
+        )
+
+    def _cdf(self, x: Value) -> Probability:
+        return self._average_over_weights(
+            [distrib.cdf(x) for distrib in self.distributions]
+        )
+
+    def _icdf(self, x: Probability) -> Value:
+        raise NotImplementedError("ICDF is not accessible for Mixture distribution")
+
+    def _cf(self, t: Frequency) -> CharacteristicValue:
+        return self._average_over_weights(
+            [distrib.cf(t) for distrib in self.distributions]
+        )
+
+    def sample(self, n: int) -> Value:
+        size = (n, *self.shape)
+        cum_weights = np.cumsum(self.weights, axis=-1)
+
+        # Sampling the distribution to use in each case
+        v = np.random.uniform(size=(*size, 1))
+        idx = np.minimum(
+            (v >= cum_weights).sum(axis=-1, keepdims=True), len(self.distributions) - 1
+        )
+
+        # Sampling the value to be drawn from each distribution
+        u = np.random.uniform(size=size)
+        draws = np.stack([distrib.icdf(u) for distrib in self.distributions], axis=-1)
+
+        # Select the chosen distribution for each value
+        return np.take_along_axis(draws, idx, axis=-1)[..., 0]

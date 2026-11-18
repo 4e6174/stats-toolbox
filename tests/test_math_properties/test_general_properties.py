@@ -204,9 +204,11 @@ def test_moments_match_samples(case, shape):
 
 @pytest.mark.parametrize(("case", "shape"), cases_with("cf"))
 def test_cf_at_zero_is_one(case, shape):
-    """cf(0) is exactly 1, and cf is continuous at 0 (limit case of Uniform)."""
+    """cf(0) is 1, exactly unless the case relaxes it, and cf is continuous at 0 (limit case of Uniform)."""
     dist = case.build(shape)
-    np.testing.assert_array_equal(dist.cf(0.0), 1)
+    np.testing.assert_allclose(
+        dist.cf(0.0), 1, rtol=0, atol=case.precision.cf_at_zero_atol
+    )
     np.testing.assert_allclose(
         dist.cf(column([-1e-8, 1e-8], shape)), 1, rtol=0, atol=1e-7
     )

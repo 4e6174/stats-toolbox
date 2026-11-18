@@ -25,6 +25,7 @@ from stats_toolbox.distribution.special.bounds import (
     CensoredDistribution,
     TruncatedDistribution,
 )
+from stats_toolbox.distribution.special.mixture import MixtureDistribution
 
 SHAPES = [(), (3,), (3, 4)]
 ALL_METHODS = ("pdf", "cdf", "icdf", "cf")
@@ -45,6 +46,8 @@ class Precision:
     cdf_of_icdf_atol: float = 1e-12
     # icdf(cdf(x)) against x
     icdf_of_cdf_atol: float = 1e-10
+    # cf(0) against 1, exact by default
+    cf_at_zero_atol: float = 0.0
     # Probabilities at which the icdf is tested, narrower when the tails are coarsely approximated
     p_range: tuple[float, float] = (0.001, 0.999)
 
@@ -282,6 +285,36 @@ CASES = [
         methods=ALL_METHODS,
         moments=True,
         mass=(-60.0, 60.0),
+    ),
+    Case(
+        name="normal_mixture",
+        factory=lambda p: MixtureDistribution(
+            [Normal(p["mean"], p["std"]), Normal(-2.0, 0.8), Normal(3.0, 0.5)],
+            [1.0, p["weight"], 0.5],
+        ),
+        make_params=lambda rng, shape: {
+            **normal_params(rng, shape),
+            "weight": np.asarray(rng.uniform(0.2, 2, size=shape)),
+        },
+        methods=("pdf", "cdf", "cf"),
+        moments=True,
+        mass=(-15.0, 15.0),
+        precision=Precision(cf_at_zero_atol=1e-15),
+    ),
+    Case(
+        name="normal_mixture_enlarged",
+        factory=lambda p: MixtureDistribution(
+            [Normal(-2.0, 0.8), Normal(0.5, 1.2), Normal(3.0, 0.5)],
+            [p["weight_0"], p["weight_1"], 1.0],
+        ),
+        make_params=lambda rng, shape: {
+            "weight_0": np.asarray(rng.uniform(0.2, 2, size=shape)),
+            "weight_1": np.asarray(rng.uniform(0.2, 2, size=shape)),
+        },
+        methods=("pdf", "cdf", "cf"),
+        moments=True,
+        mass=(-15.0, 15.0),
+        precision=Precision(cf_at_zero_atol=1e-15),
     ),
 ]
 

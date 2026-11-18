@@ -19,6 +19,7 @@ from stats_toolbox.distribution.special.bounds import (
     CensoredDistribution,
     TruncatedDistribution,
 )
+from stats_toolbox.distribution.special.mixture import MixtureDistribution
 
 
 def leading(values) -> np.ndarray:
@@ -275,3 +276,28 @@ def test_affine_normal_is_normal():
         )
     np.testing.assert_allclose(transformed.mean, target.mean, rtol=1e-15)
     np.testing.assert_allclose(transformed.var, target.var, rtol=1e-15)
+
+
+# Mixture
+
+
+def test_mixture_of_contiguous_uniforms_is_uniform():
+    """The mixture of U[0, 1] and U[1, 2] with weights 0.5, 0.5 is U[0, 2]"""
+    mixture = MixtureDistribution(
+        [Uniform(), AffineTransformationDistribution(Uniform(), loc=1, scale=1)],
+        [0.5, 0.5],
+    )
+    target = AffineTransformationDistribution(Uniform(), loc=0, scale=2)
+    x = np.concatenate([[-1.0], np.linspace(0.0, 2.0, 2001), [3.0]])
+    x_pdf = x[x != 1.0]
+    t = np.linspace(-5, 5, 101)
+    for method, points in (("pdf", x_pdf), ("cdf", x), ("cf", t)):
+        np.testing.assert_allclose(
+            getattr(mixture, method)(points),
+            getattr(target, method)(points),
+            rtol=1e-12,
+            atol=1e-15,
+            err_msg=method,
+        )
+    np.testing.assert_allclose(mixture.mean, target.mean, rtol=1e-15)
+    np.testing.assert_allclose(mixture.var, target.var, rtol=1e-15)
