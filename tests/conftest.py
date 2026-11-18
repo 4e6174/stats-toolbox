@@ -86,8 +86,10 @@ def bounds_params(rng, shape):
 
 def affine_params(rng, shape):
     return {
-        "loc": np.asarray(rng.uniform(-10, 10, size=shape)),
-        "scale": np.asarray(rng.uniform(-3, 3, size=shape)),
+        "loc": np.asarray(rng.uniform(-2, 2, size=shape)),
+        "scale": np.asarray(
+            rng.choice([-1.0, 1.0], size=shape) * rng.uniform(0.5, 1.5, size=shape)
+        ),
     }
 
 
@@ -272,13 +274,14 @@ CASES = [
         moments=False,
     ),
     Case(
-        name="affine_uniform",
+        name="affine_gamma",
         factory=lambda p: AffineTransformationDistribution(
-            Uniform(), p["loc"], p["scale"]
+            Gamma(3.0, 1.0), p["loc"], p["scale"]
         ),
         make_params=affine_params,
-        methods=("pdf", "cdf", "icdf", "cf"),
+        methods=ALL_METHODS,
         moments=True,
+        mass=(-60.0, 60.0),
     ),
 ]
 
