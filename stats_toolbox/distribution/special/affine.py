@@ -14,6 +14,8 @@ from stats_toolbox.typing import (
 
 
 class AffineTransformationDistribution(Distribution):
+    """Affine transformation of a distribution : aX+b"""
+
     baseline_distribution: Distribution
     loc: BroadcastableFloat
     scale: BroadcastableFloat
