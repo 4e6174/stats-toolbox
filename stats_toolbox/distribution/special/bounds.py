@@ -29,7 +29,7 @@ class Bounds:
             self.lower.shape,
             self.upper.shape,
             x_label="lower bound",
-            dist_label="upper bound",
+            y_label="upper bound",
         )
         if not np.all(self.lower < self.upper):
             raise ValueError("Lower bound must be strictly lesser than upper bound")
@@ -56,7 +56,7 @@ class BoundedDistribution(Distribution):
             bounds.shape,
             distribution.shape,
             x_label="bounds",
-            dist_label="baseline distribution",
+            y_label="baseline distribution",
         )
 
     @property

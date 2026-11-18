@@ -1,0 +1,75 @@
+import numpy as np
+
+from stats_toolbox.core import Distribution
+from stats_toolbox.numpy_engine.checks import broadcast_with_shape
+from stats_toolbox.typing import (
+    BroadcastableFloat,
+    CharacteristicValue,
+    Density,
+    Frequency,
+    Probability,
+    Shape,
+    Value,
+)
+
+
+class AffineTransformationDistribution(Distribution):
+    """Affine transformation of a distribution : aX+b"""
+
+    baseline_distribution: Distribution
+    loc: BroadcastableFloat
+    scale: BroadcastableFloat
+    _shape: Shape
+
+    def __init__(
+        self,
+        distribution: Distribution,
+        loc: BroadcastableFloat,
+        scale: BroadcastableFloat,
+    ):
+        self.baseline_distribution = distribution
+        self.loc = loc
+        self.scale = scale
+        params_shape = broadcast_with_shape(
+            np.asarray(loc).shape,
+            np.asarray(scale).shape,
+            x_label="loc",
+            y_label="scale",
+        )
+        self._shape = broadcast_with_shape(
+            params_shape,
+            distribution.shape,
+            x_label="loc and scale",
+            y_label="baseline distribution",
+        )
+
+    @property
+    def shape(self) -> Shape:
+        return self._shape
+
+    @property
+    def mean(self) -> BroadcastableFloat:
+        return self.scale * self.baseline_distribution.mean + self.loc
+
+    @property
+    def var(self) -> BroadcastableFloat:
+        return (self.scale**2) * self.baseline_distribution.var
+
+    def _pdf(self, x: Value) -> Density:
+        return self.baseline_distribution.pdf((x - self.loc) / self.scale) / np.abs(
+            self.scale
+        )
+
+    def _cdf(self, x: Value) -> Probability:
+        cdf = self.baseline_distribution.cdf((x - self.loc) / self.scale)
+        return np.where(self.scale > 0, cdf, 1 - cdf)
+
+    def _icdf(self, x: Probability) -> Value:
+        return (
+            self.scale
+            * self.baseline_distribution.icdf(np.where(self.scale > 0, x, 1 - x))
+            + self.loc
+        )
+
+    def _cf(self, t: Frequency) -> CharacteristicValue:
+        return np.exp(1j * self.loc * t) * self.baseline_distribution.cf(self.scale * t)

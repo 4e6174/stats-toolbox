@@ -13,6 +13,7 @@ from stats_toolbox.distribution import (
     Normal,
     Uniform,
 )
+from stats_toolbox.distribution.special.affine import AffineTransformationDistribution
 from stats_toolbox.distribution.special.bounds import (
     Bounds,
     CensoredDistribution,
@@ -253,3 +254,24 @@ def test_censored_samples_hit_bounds():
             np.abs((samples == bound).mean(axis=0) - atom),
             5 * np.sqrt(atom * (1 - atom) / n),
         )
+
+
+# Affine transformation
+
+
+def test_affine_normal_is_normal():
+    """a*Normal + b is a Normal of modified mean and var"""
+    source, target = Normal(0, 1), Normal(5, 3)
+    transformed = AffineTransformationDistribution(source, loc=5, scale=3)
+    x = np.concatenate([[-1.0, 0.0], np.linspace(0.001, 0.999, 999), [1.0, 2.0]])
+    p = np.linspace(0.0, 1.0, 1001)
+    t = np.linspace(-5, 5, 101)[:, None]
+    for method, points in (("pdf", x), ("cdf", x), ("icdf", p), ("cf", t)):
+        np.testing.assert_allclose(
+            getattr(transformed, method)(points),
+            getattr(target, method)(points),
+            rtol=1e-12,
+            err_msg=method,
+        )
+    np.testing.assert_allclose(transformed.mean, target.mean, rtol=1e-15)
+    np.testing.assert_allclose(transformed.var, target.var, rtol=1e-15)

@@ -202,4 +202,4 @@ def test_broadcast_error_custom_labels():
     with pytest.raises(
         BroadcastError, match="bounds of shape \\(2,\\) with baseline of shape \\(3,\\)"
     ):
-        broadcast_with_shape((2,), (3,), x_label="bounds", dist_label="baseline")
+        broadcast_with_shape((2,), (3,), x_label="bounds", y_label="baseline")

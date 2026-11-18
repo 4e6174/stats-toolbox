@@ -16,17 +16,18 @@ class BroadcastError(ValueError):
 
 def broadcast_with_shape(
     shape_x: Shape,
-    shape_dist: Shape,
+    shape_y: Shape,
     x_label: str = "x",
-    dist_label: str = "distribution",
+    y_label: str = "distribution",
 ) -> Shape:
-    """Broadcast the shape of an input with the shape of a distribution, following numpy rules.
+    """Broadcast two shapes, following numpy rules.
+    By default, consider the case of an input x with the shape of a distribution.
 
     Args:
         shape_x (Shape): Shape of the input
-        shape_dist (Shape): Shape of the distribution
+        shape_y (Shape): Shape of the distribution
         x_label (str): Name of the input, used in the error message
-        dist_label (str): Name of the distribution, used in the error message
+        y_label (str): Name of the distribution, used in the error message
 
     Returns:
         Shape: Broadcast shape
@@ -35,10 +36,10 @@ def broadcast_with_shape(
         BroadcastError: The shapes are not broadcastable
     """
     try:
-        return np.broadcast_shapes(shape_x, shape_dist)
+        return np.broadcast_shapes(shape_x, shape_y)
     except ValueError as error:
         raise BroadcastError(
-            f"Cannot broadcast {x_label} of shape {tuple(shape_x)} with {dist_label} of shape {tuple(shape_dist)}"
+            f"Cannot broadcast {x_label} of shape {tuple(shape_x)} with {y_label} of shape {tuple(shape_y)}"
         ) from error
 
 
