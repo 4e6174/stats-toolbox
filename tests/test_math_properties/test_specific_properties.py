@@ -3,15 +3,13 @@ Specific properties of each distribution.
 """
 
 import numpy as np
-from stats_toolbox.distribution.non_parametric.core import (
-    KDEDistribution,
-    LinearApproxDistribution,
-)
 
-from stats_toolbox.distribution.parametric.implem import (
+from stats_toolbox.distribution import (
     Beta,
     Exponential,
     Gamma,
+    KDEDistribution,
+    LinearApproxDistribution,
     Normal,
     Uniform,
 )

@@ -8,16 +8,14 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pytest
-from stats_toolbox.distribution.non_parametric.core import (
-    KDEDistribution,
-    LinearApproxDistribution,
-)
 
 from stats_toolbox.core import Distribution
-from stats_toolbox.distribution.parametric.implem import (
+from stats_toolbox.distribution import (
     Beta,
     Exponential,
     Gamma,
+    KDEDistribution,
+    LinearApproxDistribution,
     Normal,
     Uniform,
 )
