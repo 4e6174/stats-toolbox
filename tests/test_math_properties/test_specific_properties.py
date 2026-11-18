@@ -265,7 +265,8 @@ def test_affine_normal_is_normal():
     transformed = AffineTransformationDistribution(source, loc=5, scale=3)
     x = np.concatenate([[-1.0, 0.0], np.linspace(0.001, 0.999, 999), [1.0, 2.0]])
     p = np.linspace(0.0, 1.0, 1001)
-    for method, points in (("pdf", x), ("cdf", x), ("icdf", p)):
+    t = np.linspace(-5, 5, 101)[:, None]
+    for method, points in (("pdf", x), ("cdf", x), ("icdf", p), ("cf", t)):
         np.testing.assert_allclose(
             getattr(transformed, method)(points),
             getattr(target, method)(points),

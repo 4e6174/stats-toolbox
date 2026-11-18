@@ -72,6 +72,4 @@ class AffineTransformationDistribution(Distribution):
         )
 
     def _cf(self, t: Frequency) -> CharacteristicValue:
-        return np.exp(1j * self.loc * t) * self.baseline_distribution.icdf(
-            self.scale * t
-        )
+        return np.exp(1j * self.loc * t) * self.baseline_distribution.cf(self.scale * t)
