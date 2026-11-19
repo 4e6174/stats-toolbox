@@ -41,7 +41,7 @@ The parameters are kept separate from the factory so that the broadcasting tests
 Two ways to use the catalog:
 
 - The `built` fixture runs a test on every case and every shape: `built.dist`, `built.shape`, `built.case`, and `built.element(idx)` for an isolated element.
-- `cases_with(*methods, moments=False, bounded_below=False)` in `test_general_properties.py` parametrizes a property on the cases providing what it needs.
+- `on_cases(*methods, moments=False, bounded_below=False, ...)` in `test_general_properties.py` restricts the `built` fixture to the cases providing what a property needs (indirect parametrization on `cases_with`).
 
 ## 3. Adding a distribution
 
@@ -55,15 +55,18 @@ Two ways to use the catalog:
 
 ## 4. Adding a general property
 
-Write one test in `test_general_properties.py`, parametrized with `cases_with` on the methods it needs:
+Write one test in `test_general_properties.py`, in the class of its section (`TestCdf`, `TestPdf`, `TestIcdf`, `TestSampling`, `TestCf`), decorated with `on_cases` on the methods it needs:
 
 ```python
-@pytest.mark.parametrize(("case", "shape"), cases_with("pdf", "cdf"))
-def test_my_property(case, shape):
-    """Statement of the property."""
-    dist = case.build(shape)
-    ...
+class TestPdf:
+    @on_cases("pdf", "cdf")
+    def test_my_property(self, built):
+        """Statement of the property."""
+        case, dist = built.case, built.dist
+        ...
 ```
+
+The decorator stays on each method: pytest refuses to parametrize `built` both on the class and on a method, and the tests of a section do not all run on the same cases.
 
 Add it only if it holds for every distribution providing these methods. If its tolerance must depend on the case, add a field to `Precision` with the current value as default.
 

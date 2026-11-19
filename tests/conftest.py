@@ -66,11 +66,6 @@ class Case:
     mass: tuple[float, float] | None = None
     precision: Precision = field(default_factory=Precision)
 
-    def build(self, shape: tuple) -> Distribution:
-        dist = self.factory(self.make_params(np.random.default_rng(0), shape))
-        assert dist.shape == shape
-        return dist
-
 
 def normal_params(rng, shape):
     """mean ~ N(0, 1), std in [0.5, 1.5]"""
