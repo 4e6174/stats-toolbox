@@ -4,8 +4,9 @@ Convention of the numpy engine, different from the broadcasting rule of the dist
 of the grid points, and the following axes (m1,...,mN) are batch axes. The axis of the points is never guessed
 from a coincidence of shapes:
 - a 1D grid (n_grid,) is shared by all values, which can have any shape, scalars included;
-- a grid (n_grid,m1,...,mN) requires values of shape exactly (n_values,m1,...,mN). For a single point per
-  element, the caller writes values[None].
+- a grid (n_grid,g1,...,gN) requires values (n_values,m1,...,mN) with the same number of dimensions, (g1,...,gN)
+  broadcastable to (m1,...,mN): a grid axis of size 1 is shared. For a single point per element, the caller
+  writes values[None]. Outputs have the shape of the values.
 """
 
 from dataclasses import dataclass
@@ -14,6 +15,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from stats_toolbox.numpy_engine.checks import (
+    NumpyEngineError,
     check_indexes_along_axis,
     check_no_nan,
     check_shapes,
@@ -23,10 +25,15 @@ from stats_toolbox.numpy_engine.checks import (
 
 
 def check_values_match_grid(values: NDArray, grid: NDArray) -> None:
-    """Check that values have the shape (n_values,m1,...,mN) of a grid (n_grid,m1,...,mN).
-    Any shape matches a 1D grid. This check is cheap and always performed."""
+    """Check that values (n_values,m1,...,mN) match a grid (n_grid,g1,...,gN): same number of dimensions, and
+    secondary dimensions of the grid broadcastable to those of the values. Any shape matches a 1D grid.
+    This check is cheap and always performed."""
     if grid.ndim > 1:
-        check_shapes(values.shape, grid.shape, mode="secondary_dims")
+        if values.ndim != grid.ndim:
+            raise NumpyEngineError(
+                f"Expected values with {grid.ndim} dimensions like the grid, got shape {values.shape}"
+            )
+        check_shapes(grid.shape[1:], values.shape[1:], mode="broadcast_to")
 
 
 @dataclass
@@ -76,6 +83,8 @@ def count_lower_grid_points(
 
     # Many values: sort grid and values together, and count the grid points preceding each value
     # Stable sort with the grid placed first, so that grid points equal to a value are counted
+    # The grid is first broadcast to the secondary dimensions of the values, to be concatenated with them
+    grid = np.broadcast_to(grid, (n_grid, *values.shape[1:]))
     merged = np.concatenate([grid, values], axis=0)
     order = np.argsort(merged, axis=0, kind="stable")
     counts = np.empty(merged.shape, dtype=np.int64)

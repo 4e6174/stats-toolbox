@@ -109,13 +109,14 @@ class LinearApproxDistribution(Distribution):
     ) -> NDArray:
         """Adapter from the broadcasting rule of Distribution to the convention of the numpy engine.
 
-        x has the output shape (*lead, *shape), guaranteed by Distribution._evaluate. The leading axes are
-        flattened into one explicit axis of points (L, *shape), L = 1 without leading axis, so that the engine
-        never has to guess it.
+        x has the output shape (*lead, *trailing), trailing being self.shape possibly enlarged on its axes of
+        size 1 (Distribution._evaluate). The leading axes are flattened into one explicit axis of points
+        (L, *trailing), L = 1 without leading axis, so that the engine never has to guess it.
         """
-        lead = x.shape[: x.ndim - len(self.shape)]
+        n_lead = x.ndim - len(self.shape)
+        lead, trailing = x.shape[:n_lead], x.shape[n_lead:]
         # int(np.prod(lead)) rather than reshape(-1, ...), which is ambiguous when a leading axis has size 0
-        flat = x.reshape((int(np.prod(lead)), *self.shape))
+        flat = x.reshape((int(np.prod(lead)), *trailing))
         return interpolator(flat, **kwargs).reshape(x.shape)
 
     @check_attr_set("pdf_approx")

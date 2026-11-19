@@ -33,8 +33,9 @@ class LinearInterpolator:
         y_grid (NDArray[np.float64]): Grid of y values. Shape (n_grid,m1,m2,...,mN)
         make_checks (bool): Perform health checks for NaNs, shapes and sorting of the grids at initialization
 
-    Evaluation: if y_grid has secondary dimensions, x must have the shape (n_values,m1,m2,...,mN), even when the
-    x grid is shared (write x[None] for a single point per element). Otherwise x can have any shape. The shape of x
+    Evaluation: if y_grid has secondary dimensions, x must have the same number of dimensions (n_values,k1,...,kN),
+    with (m1,...,mN) broadcastable to (k1,...,kN), even when the x grid is shared (write x[None] for a single point
+    per element). Otherwise x can have any shape. The output has the shape of x. The shape of x
     is always checked, whatever make_checks. NaN values in x propagate to the output.
     """
 
