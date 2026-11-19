@@ -3,7 +3,7 @@ from abc import abstractmethod
 import numpy as np
 from numpy.typing import NDArray
 
-from stats_toolbox.core import Distribution
+from stats_toolbox.distribution.core import Distribution
 from stats_toolbox.typing import BroadcastableFloat, Shape
 
 

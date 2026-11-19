@@ -4,7 +4,7 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.special import erf
 
-from stats_toolbox.core import Distribution
+from stats_toolbox.distribution.core import Distribution
 from stats_toolbox.numpy_engine.checks import (
     check_no_nan,
     check_shapes,

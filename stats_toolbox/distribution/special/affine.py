@@ -1,6 +1,6 @@
 import numpy as np
 
-from stats_toolbox.core import Distribution
+from stats_toolbox.distribution.core import Distribution
 from stats_toolbox.numpy_engine.checks import broadcast_with_shape, check_shapes
 from stats_toolbox.typing import (
     BroadcastableFloat,

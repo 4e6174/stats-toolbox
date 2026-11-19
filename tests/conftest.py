@@ -9,7 +9,6 @@ from dataclasses import dataclass, field
 import numpy as np
 import pytest
 
-from stats_toolbox.core import Distribution
 from stats_toolbox.distribution import (
     Beta,
     Exponential,
@@ -19,6 +18,7 @@ from stats_toolbox.distribution import (
     Normal,
     Uniform,
 )
+from stats_toolbox.distribution.core import Distribution
 from stats_toolbox.distribution.special.affine import AffineTransformationDistribution
 from stats_toolbox.distribution.special.bounds import (
     Bounds,

@@ -2,7 +2,7 @@ from functools import wraps
 
 import numpy as np
 
-from stats_toolbox.core import Distribution
+from stats_toolbox.distribution.core import Distribution
 from stats_toolbox.typing import Density, Probability, Value
 
 

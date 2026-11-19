@@ -3,7 +3,7 @@ from typing import Literal
 import numpy as np
 from numpy.typing import NDArray
 
-from stats_toolbox.core import Distribution
+from stats_toolbox.distribution.core import Distribution
 from stats_toolbox.distribution.utils import check_attr_set
 from stats_toolbox.numpy_engine.checks import (
     check_shapes,
