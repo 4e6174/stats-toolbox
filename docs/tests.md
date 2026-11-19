@@ -17,12 +17,12 @@ Each folder answers one question:
 | Folder | Question | Content |
 |---|---|---|
 | `test_interface/` | Do the objects respect their interface: shapes, types, errors, inputs accepted? | `test_distribution_broadcasting.py`: broadcasting rule of the distributions (see [broadcasting.md](broadcasting.md)), bounds enlarging the shape. `test_distribution_interface.py`: output types, parameters and setters, mean and var, sampling, handling of the input. `test_numpy_engine_interface.py`: shapes accepted and refused by the numpy engine, shape checks |
-| `test_computations/` | Are the values right, against a reference? | Values of the numpy engine (search, interpolation, Fourier, convolution), accuracy of LinearApprox against the Normal it discretizes |
-| `test_math_properties/` | Are the methods consistent with each other, and does each distribution satisfy its defining identities? | `test_general_properties.py`: properties shared by all distributions. `test_specific_properties.py`: one or two identities per distribution |
+| `test_numerical_computations/` | Are the values right, against a reference? | Values of the numpy engine (search, interpolation, Fourier, convolution), accuracy of LinearApprox against the Normal it discretizes |
+| `test_math/` | Are the methods consistent with each other, and does each distribution satisfy its defining identities? | `test_distribution_global_consistency.py`: global consistency, properties shared by all distributions, one class per method. `test_distribution_specific_properties.py`: one or two identities per distribution |
 
 ## 2. The catalog of distributions
 
-`tests/conftest.py` holds `CASES`, the single list of distributions used by the interface and general property tests. A `Case` declares:
+`tests/conftest.py` holds `CASES`, the single list of distributions used by the interface and global consistency tests. A `Case` declares:
 
 | Field | Meaning |
 |---|---|
@@ -33,43 +33,46 @@ Each folder answers one question:
 | `moments` | Whether `mean` and `var` are provided |
 | `shapes` | Shapes tested, `()`, `(3,)` and `(3, 4)` by default |
 | `support` | `[lower, upper]` of the support, infinite bounds when unbounded |
-| `mass` | Interval holding all the mass, up to ~1e-12, for the parameters drawn. `None` excludes the case from the mathematical properties |
-| `precision` | Tolerances of the mathematical properties, to relax for approximated distributions |
+| `mass` | Interval holding all the mass, up to ~1e-12, for the parameters drawn. `None` excludes the case from the global consistency tests |
+| `precision` | Tolerances of the global consistency tests, to relax for approximated distributions |
 
 The parameters are kept separate from the factory so that the broadcasting tests can build each element on its own, by indexing the parameters, and compare it with the batched distribution. Parameters with a leading axis that is not part of the shape (the samples of a KDE) are listed in `LEADING_AXIS_PARAMS`.
 
 Two ways to use the catalog:
 
 - The `built` fixture runs a test on every case and every shape: `built.dist`, `built.shape`, `built.case`, and `built.element(idx)` for an isolated element.
-- `cases_with(*methods, moments=False, bounded_below=False)` in `test_general_properties.py` parametrizes a property on the cases providing what it needs.
+- `on_cases(*methods, moments=False, bounded_below=False, ...)` in `test_distribution_global_consistency.py` restricts the `built` fixture to the cases providing what a property needs (indirect parametrization on `cases_with`).
 
 ## 3. Adding a distribution
 
-1. **Add a `Case` to `CASES`.** The interface and general properties are then tested on it, without writing any test.
+1. **Add a `Case` to `CASES`.** The interface and global consistency are then tested on it, without writing any test.
    - Choose parameters in a moderate range, and note it in a comment if it constrains `mass`.
    - Set `support` and `mass`. `mass` must hold all the mass for every parameter drawn: the integrals of the pdf are computed on it.
    - For an approximated distribution, start with the default `Precision`, look at the errors of the failing properties, and relax only those, with a comment explaining where the error comes from and the value measured.
    - A case that is only meant for the interface tests (for instance bounds that differ per element) keeps `mass=None`.
-2. **Add one or two tests to `test_specific_properties.py`.** Aim at the identity that defines the distribution, or a known limit case: Gamma of shape 1 is an Exponential, a KDE is a mixture of normals, a censored distribution has atoms at its bounds. Use small explicit parameters, without the catalog.
-3. **If the distribution computes values by a numerical method**, add a test of accuracy against a reference in `test_computations/`.
+2. **Add one or two tests to `test_distribution_specific_properties.py`.** Aim at the identity that defines the distribution, or a known limit case: Gamma of shape 1 is an Exponential, a KDE is a mixture of normals, a censored distribution has atoms at its bounds. Use small explicit parameters, without the catalog.
+3. **If the distribution computes values by a numerical method**, add a test of accuracy against a reference in `test_numerical_computations/`.
 
-## 4. Adding a general property
+## 4. Adding a global consistency property
 
-Write one test in `test_general_properties.py`, parametrized with `cases_with` on the methods it needs:
+Write one test in `test_distribution_global_consistency.py`, in the class of its section (`TestCdf`, `TestPdf`, `TestIcdf`, `TestSampling`, `TestCf`), decorated with `on_cases` on the methods it needs:
 
 ```python
-@pytest.mark.parametrize(("case", "shape"), cases_with("pdf", "cdf"))
-def test_my_property(case, shape):
-    """Statement of the property."""
-    dist = case.build(shape)
-    ...
+class TestPdf:
+    @on_cases("pdf", "cdf")
+    def test_my_property(self, built):
+        """Statement of the property."""
+        case, dist = built.case, built.dist
+        ...
 ```
+
+The decorator stays on each method: pytest refuses to parametrize `built` both on the class and on a method, and the tests of a section do not all run on the same cases.
 
 Add it only if it holds for every distribution providing these methods. If its tolerance must depend on the case, add a field to `Precision` with the current value as default.
 
 ## 5. Adding a function to the numpy engine
 
-- Values: `test_computations/test_numpy_engine_computations.py`, on inputs whose result is known exactly (affine functions, normal distributions).
+- Values: `test_numerical_computations/test_numpy_engine_computations.py`, on inputs whose result is known exactly (affine functions, normal distributions).
 - Shapes and errors: `test_interface/test_numpy_engine_interface.py`.
 
 ## 6. Conventions
@@ -78,5 +81,5 @@ Add it only if it holds for every distribution providing these methods. If its t
 - **Tolerances are justified.** A tolerance other than the default comes with a comment giving the source of the error and the value measured.
 - **Randomness is seeded.** Parameters are drawn with `np.random.default_rng(0)`. `Distribution.sample` draws from the global numpy generator: call `np.random.seed(0)` before it.
 - **Statistical tests use 5 standard errors**, with the standard error written explicitly (for instance `5 * std / sqrt(n)` for a mean).
-- **No check of computed values in `test_interface/`.** Values are only compared there to check where they land: a batched element against the same element built on its own, a broadcast mean against its source. The accuracy of a value belongs to `test_computations/`.
-- **Shapes are tested once.** The tests of `test_math_properties/` and `test_computations/` do not need to cross every shape of the input: the interface tests already cover them.
+- **No check of computed values in `test_interface/`.** Values are only compared there to check where they land: a batched element against the same element built on its own, a broadcast mean against its source. The accuracy of a value belongs to `test_numerical_computations/`.
+- **Shapes are tested once.** The tests of `test_math/` and `test_numerical_computations/` do not need to cross every shape of the input: the interface tests already cover them.

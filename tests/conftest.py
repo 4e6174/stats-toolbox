@@ -36,7 +36,7 @@ LEADING_AXIS_PARAMS = {"samples"}
 
 @dataclass
 class Precision:
-    """Tolerances of the mathematical properties, to relax for approximated distributions"""
+    """Tolerances of the global consistency tests, to relax for approximated distributions"""
 
     # Numerical integrals of the pdf: total mass, moments, cf
     integral_atol: float = 1e-3
@@ -60,16 +60,11 @@ class Case:
     methods: tuple[str, ...]  # provided among ALL_METHODS
     moments: bool  # whether mean and var are provided
     shapes: list[tuple] = field(default_factory=lambda: SHAPES)
-    # Mathematical properties: [lower, upper] of the support, infinite bounds when unbounded, and interval
+    # Global consistency tests: [lower, upper] of the support, infinite bounds when unbounded, and interval
     # holding all the mass up to ~1e-12 for the parameters used. No mass: the case is not tested on them
     support: tuple[float, float] = (-np.inf, np.inf)
     mass: tuple[float, float] | None = None
     precision: Precision = field(default_factory=Precision)
-
-    def build(self, shape: tuple) -> Distribution:
-        dist = self.factory(self.make_params(np.random.default_rng(0), shape))
-        assert dist.shape == shape
-        return dist
 
 
 def normal_params(rng, shape):

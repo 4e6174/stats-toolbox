@@ -1,5 +1,7 @@
 """
-Specific properties of each distribution.
+Specific properties of each distribution: the identity that defines it, or a known limit case.
+
+Tested on small explicit parameters, without the catalog of conftest.
 """
 
 import numpy as np
