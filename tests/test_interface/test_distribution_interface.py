@@ -126,6 +126,21 @@ def test_sample_shape(built: Built):
     assert built.dist.sample(7).shape == (7, *built.shape)
 
 
+def test_sample_broadcast_shape(built: Built):
+    """sample_broadcast(n, shape) returns an array of shape (n, *shape) for a shape enlarging dist.shape."""
+    np.random.seed(3)
+    shape = (2, *built.shape)
+    assert built.dist.sample_broadcast(7, shape).shape == (7, *shape)
+
+
+def test_sample_broadcast_refuses_smaller_shape(built: Built):
+    """sample_broadcast raises when dist.shape does not broadcast to the requested shape."""
+    if built.shape == ():
+        pytest.skip("a distribution of shape () broadcasts to any shape")
+    with pytest.raises(NumpyEngineError):
+        built.dist.sample_broadcast(7, built.shape[1:])
+
+
 # Handling of x
 
 

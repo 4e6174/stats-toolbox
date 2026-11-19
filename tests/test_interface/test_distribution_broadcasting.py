@@ -8,7 +8,15 @@ the distribution, the shape errors, and the bounds of truncated and censored dis
 
 import numpy as np
 import pytest
-from conftest import X_KINDS, Built, make_input, x_shape_of
+from conftest import (
+    ALL_METHODS,
+    X_KINDS,
+    Built,
+    linear_approx,
+    make_input,
+    normal_params,
+    x_shape_of,
+)
 
 from stats_toolbox.distribution import (
     LinearApproxDistribution,
@@ -67,6 +75,31 @@ def test_size_coincidence_is_one_point_per_element():
         np.testing.assert_allclose(res[j], Normal(float(j), 1.0).pdf(x[j]))
     with pytest.raises(BroadcastError):
         dist.pdf(np.zeros(5))
+
+
+@pytest.mark.parametrize("per_element_grid", [False, True])
+def test_linear_approx_enlarged_axes_of_size_1(per_element_grid: bool):
+    """Axes of size 1 of a LinearApprox are enlarged by x: each column equals the evaluation of that column alone."""
+    rng = np.random.default_rng(5)
+    params = normal_params(rng, (2, 1))
+    dist = linear_approx(params, per_element_grid)
+    for method in ALL_METHODS:
+        x = make_input(method, (5, 2, 3), rng)
+        res = getattr(dist, method)(x)
+        assert res.shape == (5, 2, 3), method
+        for k in range(3):
+            expected = getattr(dist, method)(x[..., k : k + 1])[..., 0]
+            np.testing.assert_array_equal(res[..., k], expected, err_msg=method)
+
+
+# Sampling
+
+
+def test_linear_approx_sample_enlarged_axes_of_size_1():
+    """sample_broadcast enlarges the axes of size 1 of a LinearApprox."""
+    np.random.seed(7)
+    dist = linear_approx(normal_params(np.random.default_rng(8), (1,)), False)
+    assert dist.sample_broadcast(10, (2,)).shape == (10, 2)
 
 
 # Incompatible shapes
