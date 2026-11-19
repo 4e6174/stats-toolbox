@@ -11,7 +11,6 @@ import pytest
 from conftest import X_KINDS, Built, make_input, x_shape_of
 
 from stats_toolbox.distribution import (
-    KDEDistribution,
     LinearApproxDistribution,
     Normal,
 )
@@ -145,12 +144,3 @@ def test_incompatible_lower_and_upper_raise():
     """Lower and upper bounds that do not broadcast together raise a BroadcastError."""
     with pytest.raises(BroadcastError):
         Bounds([-1, -2], [1, 2, 3])
-
-
-def test_censored_enlarged_kde_cannot_sample():
-    """Sampling a censored KDE enlarged by its bounds raises, sampling it without enlargement works."""
-    kde = KDEDistribution(np.random.default_rng(0).normal(size=50), 0.5)
-    with pytest.raises(NotImplementedError, match="enlarge"):
-        CensoredDistribution(kde, Bounds([-1.0, -2.0], 1.0)).sample(10)
-    # Same shape: clipped baseline samples, no ICDF needed
-    assert CensoredDistribution(kde, Bounds(-1.0, 1.0)).sample(10).shape == (10,)

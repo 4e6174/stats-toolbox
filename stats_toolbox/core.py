@@ -4,7 +4,7 @@ from collections.abc import Callable
 import numpy as np
 from numpy.typing import NDArray
 
-from stats_toolbox.numpy_engine.checks import broadcast_with_shape
+from stats_toolbox.numpy_engine.checks import broadcast_with_shape, check_shapes
 from stats_toolbox.typing import (
     BroadcastableFloat,
     CharacteristicValue,
@@ -80,7 +80,10 @@ class Distribution(ABC):
         """Characteristic function, complex128 output"""
 
     def sample(self, n: int) -> Value:
-        """Independent samples of each element, by inverse transform. Shape (n, *shape)"""
-        size = (n, *self.shape)
-        u = np.random.uniform(size=size)
+        return self.sample_broadcast(n, self.shape)
+
+    def sample_broadcast(self, n: int, shape: Shape) -> Value:
+        # Independent samples in each coordinate of shape, self.shape broadcast to it. Shape (n, *shape)
+        check_shapes(self.shape, shape, mode="broadcast_to")
+        u = np.random.uniform(size=(n, *shape))
         return self.icdf(u)

@@ -1,7 +1,7 @@
 import numpy as np
 
 from stats_toolbox.core import Distribution
-from stats_toolbox.numpy_engine.checks import broadcast_with_shape
+from stats_toolbox.numpy_engine.checks import broadcast_with_shape, check_shapes
 from stats_toolbox.typing import (
     BroadcastableFloat,
     CharacteristicValue,
@@ -68,3 +68,8 @@ class AffineTransformationDistribution(Distribution):
 
     def _cf(self, t: Frequency) -> CharacteristicValue:
         return np.exp(1j * self.loc * t) * self.baseline_distribution.cf(self.scale * t)
+
+    def sample_broadcast(self, n: int, shape: Shape) -> Value:
+        check_shapes(self.shape, shape, mode="broadcast_to")
+        baseline_samples = self.baseline_distribution.sample_broadcast(n, shape)
+        return self.scale * baseline_samples + self.loc
