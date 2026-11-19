@@ -36,6 +36,26 @@ def test_linear_approx_matches_normal(per_element_grid):
 @pytest.mark.parametrize(
     "per_element_grid", [False, True], ids=["shared", "per_element"]
 )
+def test_linear_approx_matches_normal_on_enlarged_axes(per_element_grid):
+    """A LinearApprox of shape (2, 1) evaluated on x (50, 2, 3) matches the Normal broadcast the same way."""
+    params = normal_params(np.random.default_rng(0), (2, 1))
+    normal = Normal(params["mean"], params["std"])
+    linear = linear_approx(params, per_element_grid=per_element_grid)
+    rng = np.random.default_rng(6)
+    for method in ALL_METHODS:
+        x = make_input(method, (50, 2, 3), rng)
+        np.testing.assert_allclose(
+            getattr(linear, method)(x),
+            getattr(normal, method)(x),
+            rtol=0,
+            atol=LINEAR_TOLERANCE[method],
+            err_msg=method,
+        )
+
+
+@pytest.mark.parametrize(
+    "per_element_grid", [False, True], ids=["shared", "per_element"]
+)
 def test_linear_approx_propagates_nan(per_element_grid):
     """A NaN in x gives a NaN at the same position only, for every method and both kinds of grids."""
     params = normal_params(np.random.default_rng(0), (3,))

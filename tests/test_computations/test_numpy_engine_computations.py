@@ -57,6 +57,16 @@ def test_count_lower_grid_points_both_strategies(n_values):
     np.testing.assert_array_equal(count_lower_grid_points(values, GRID_3), expected)
 
 
+@pytest.mark.parametrize("n_values", [2, 50])
+def test_count_lower_grid_points_broadcast_grid(n_values):
+    """A grid (n_grid, 1) is shared by the 3 columns of values (n_values, 3), with both counting strategies."""
+    grid = GRID_1D[:, None]
+    values = _values((n_values, 3))
+    values[0] = GRID_1D[[2, 5, 7]]
+    expected = (grid[None] <= values[:, None]).sum(axis=1)
+    np.testing.assert_array_equal(count_lower_grid_points(values, grid), expected)
+
+
 # LinearInterpolator
 
 
@@ -77,6 +87,23 @@ def test_interpolator_passes_through_grid_points():
     np.testing.assert_allclose(
         interpolator(middles), (y_grid[1:] + y_grid[:-1]) / 2, rtol=0, atol=1e-15
     )
+
+
+@pytest.mark.parametrize("n_values", [2, 50])
+@pytest.mark.parametrize(
+    "x_grid",
+    [GRID_1D, np.stack([GRID_1D, GRID_1D + 1], axis=1)[:, :, None]],
+    ids=["shared", "per_element"],
+)
+def test_interpolator_broadcasts_grid_axes_of_size_1(x_grid, n_values):
+    """Grids (n_grid, 2, 1) interpolate values (n_values, 2, 3) exactly, each row sharing its grid over 3 columns."""
+    offsets = np.array([1.0, -2.0])[:, None]  # (2, 1)
+    x_points = x_grid if x_grid.ndim == 3 else x_grid[:, None, None]
+    y_grid = 2 * np.broadcast_to(x_points, (GRID_1D.size, 2, 1)) + offsets
+    x = _values((n_values, 2, 3))
+    res = LinearInterpolator(x_grid, y_grid)(x)
+    assert res.shape == (n_values, 2, 3)
+    np.testing.assert_allclose(res, 2 * x + offsets)
 
 
 @pytest.mark.parametrize("shape", [(), (5,), (5, 3)])

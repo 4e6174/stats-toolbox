@@ -10,18 +10,24 @@ from conftest import CASES, Case
 
 
 def cases_with(
-    *methods: str, moments: bool = False, bounded_below: bool = False
+    *methods: str,
+    moments: bool = False,
+    bounded_below: bool = False,
+    ndims: tuple[int, ...] | None = None,
+    require_mass: bool = True,
 ) -> list:
     """One pytest.param per shape of each case tested on the mathematical properties, providing `methods`, and
-    the moments or a support bounded below if asked"""
+    the moments or a support bounded below if asked. ndims restricts the shapes to these numbers of dimensions.
+    require_mass=False also includes the cases without mass, tested on shapes and broadcasting only"""
     return [
         pytest.param(case, shape, id=f"{case.name}-shape{shape}")
         for case in CASES
-        if case.mass is not None
+        if (not require_mass or case.mass is not None)
         and set(methods).issubset(case.methods)
         and (not moments or case.moments)
         and (not bounded_below or np.isfinite(case.support[0]))
         for shape in case.shapes
+        if ndims is None or len(shape) in ndims
     ]
 
 
@@ -177,10 +183,7 @@ def test_moments_match_integrated_pdf(case, shape):
 
 
 # Without the shape (3, 4): sampling 1.2 million points is slow (Beta), and the shapes are tested elsewhere
-@pytest.mark.parametrize(
-    ("case", "shape"),
-    [param for param in cases_with(moments=True) if len(param.values[1]) < 2],
-)
+@pytest.mark.parametrize(("case", "shape"), cases_with(moments=True, ndims=(0, 1)))
 def test_moments_match_samples(case, shape):
     """mean and var match the empirical moments of a large sample, within 5 standard errors."""
     n = 100_000
@@ -197,6 +200,42 @@ def test_moments_match_samples(case, shape):
     np.testing.assert_array_less(
         np.abs(samples.var(axis=0) - dist.var), 5 * dist.var * np.sqrt(8 / n)
     )
+
+
+# Independence of the draws. For independent draws of finite variance, sqrt(n) times the empirical correlation
+# is approximately standard normal: the tests allow 5 standard errors
+
+N_INDEPENDENCE = 20_000
+
+
+# Cases without mass included: the cases enlarged by their bounds or weights are the most exposed to correlated
+# copies. Shape () excluded: a single element has no pair
+@pytest.mark.parametrize(
+    ("case", "shape"), cases_with(ndims=(1, 2), require_mass=False)
+)
+def test_sample_elements_are_independent(case, shape):
+    """sample(n) draws the elements of the distribution independently of each other: every pair of elements is
+    uncorrelated."""
+    dist = case.build(shape)
+    np.random.seed(0)
+    samples = dist.sample(N_INDEPENDENCE).reshape(N_INDEPENDENCE, -1)
+    corr = np.corrcoef(samples, rowvar=False)
+    off_diagonal = corr[~np.eye(len(corr), dtype=bool)]
+    np.testing.assert_array_less(np.abs(off_diagonal), 5 / np.sqrt(N_INDEPENDENCE))
+
+
+# Shape () excluded: no axis to broadcast over
+@pytest.mark.parametrize(("case", "shape"), cases_with("icdf", ndims=(1, 2)))
+def test_icdf_broadcast_draws_are_comonotonic(case, shape):
+    """Uniforms of shape (n, 1, ..., 1) broadcast by the icdf over the elements give perfectly rank-correlated draws:
+    sorted by the uniform, the draws of every element are non-decreasing."""
+    dist = case.build(shape)
+    np.random.seed(1)
+    u = np.random.uniform(size=(N_INDEPENDENCE, *(1,) * len(shape)))
+    samples = dist.icdf(u)
+    assert samples.shape == (N_INDEPENDENCE, *shape)
+    sorted_samples = samples[np.argsort(u.ravel())]
+    assert (np.diff(sorted_samples, axis=0) >= 0).all()
 
 
 # Characteristic function

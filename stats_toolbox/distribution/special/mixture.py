@@ -4,7 +4,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from stats_toolbox.core import Distribution
-from stats_toolbox.numpy_engine.checks import broadcast_with_shape
+from stats_toolbox.numpy_engine.checks import broadcast_with_shape, check_shapes
 from stats_toolbox.typing import (
     BroadcastableFloat,
     CharacteristicValue,
@@ -119,19 +119,21 @@ class MixtureDistribution(Distribution):
             [distrib.cf(t) for distrib in self.distributions]
         )
 
-    def sample(self, n: int) -> Value:
-        size = (n, *self.shape)
+    def sample_broadcast(self, n: int, shape: Shape) -> Value:
+        check_shapes(self.shape, shape, mode="broadcast_to")
         cum_weights = np.cumsum(self.weights, axis=-1)
 
         # Sampling the distribution to use in each case
-        v = np.random.uniform(size=(*size, 1))
+        v = np.random.uniform(size=(n, *shape, 1))
         idx = np.minimum(
             (v >= cum_weights).sum(axis=-1, keepdims=True), len(self.distributions) - 1
         )
 
-        # Sampling the value to be drawn from each distribution
-        u = np.random.uniform(size=size)
-        draws = np.stack([distrib.icdf(u) for distrib in self.distributions], axis=-1)
+        # Independent draws of each distribution, at the full shape
+        draws = np.stack(
+            [distrib.sample_broadcast(n, shape) for distrib in self.distributions],
+            axis=-1,
+        )
 
         # Select the chosen distribution for each value
         return np.take_along_axis(draws, idx, axis=-1)[..., 0]

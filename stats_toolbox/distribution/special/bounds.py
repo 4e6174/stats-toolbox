@@ -4,7 +4,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from stats_toolbox.core import Distribution
-from stats_toolbox.numpy_engine.checks import broadcast_with_shape
+from stats_toolbox.numpy_engine.checks import broadcast_with_shape, check_shapes
 from stats_toolbox.typing import (
     BroadcastableFloat,
     CharacteristicValue,
@@ -153,19 +153,7 @@ class CensoredDistribution(BoundedDistribution):
         baseline_icdf = self.baseline_distribution.icdf(x)
         return np.clip(baseline_icdf, self.bounds.lower, self.bounds.upper)
 
-    def sample(self, n: int) -> Value:
-        if self.shape == self.baseline_distribution.shape:
-            # Clipping baseline samples avoids relying on the baseline ICDF
-            baseline_samples = self.baseline_distribution.sample(n)
-            return np.clip(baseline_samples, self.bounds.lower, self.bounds.upper)
-
-        # Bounds enlarge the baseline: broadcasting baseline samples would correlate the copies,
-        # so each element is sampled independently by inverse transform
-        try:
-            return super().sample(n)
-        except NotImplementedError as error:
-            raise NotImplementedError(
-                f"Cannot sample a Censored Distribution whose bounds enlarge the shape of its baseline "
-                f"({self.baseline_distribution.shape} to {self.shape}): it requires the ICDF of the baseline, "
-                f"which is not accessible for {type(self.baseline_distribution).__name__}"
-            ) from error
+    def sample_broadcast(self, n: int, shape: Shape) -> Value:
+        check_shapes(self.shape, shape, mode="broadcast_to")
+        baseline_samples = self.baseline_distribution.sample_broadcast(n, shape)
+        return np.clip(baseline_samples, self.bounds.lower, self.bounds.upper)

@@ -92,9 +92,18 @@ class KDEDistribution(Distribution):
         empirical_cf = np.exp(1j * t[..., np.newaxis] * samples).mean(axis=-1)
         return np.exp(-((self.kernel_std * t) ** 2) / 2) * empirical_cf
 
-    def sample(self, n: int) -> Value:
-        # Pick a random observed sample for each element, then add the kernel noise
-        size = (n, *self.shape)
-        indexes = np.random.randint(0, self.samples.shape[0], size=size)
-        picked = np.take_along_axis(self.samples, indexes, axis=0)
+    def sample_broadcast(self, n: int, shape: Shape) -> Value:
+        check_shapes(self.shape, shape, mode="broadcast_to")
+
+        # Brodcast samples to potential new axes given by shape
+        n_samples = self.samples.shape[0]
+        new_axes = (1,) * (len(shape) - len(self.shape))
+        samples = self.samples.reshape((n_samples, *new_axes, *self.shape))
+
+        # Pick a random observed sample for each element
+        size = (n, *shape)
+        indexes = np.random.randint(0, n_samples, size=size)
+        picked = np.take_along_axis(samples, indexes, axis=0)
+
+        # Add kernel noise on the picked samples
         return picked + np.random.normal(size=size) * self.kernel_std
