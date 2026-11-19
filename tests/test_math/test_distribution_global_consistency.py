@@ -1,7 +1,8 @@
 """
-Mathematical properties shared by all distributions.
+Global consistency of the distributions: properties shared by all distributions, checking that their methods are
+consistent with each other.
 
-Each property is tested on the cases of the catalog in conftest providing what it needs, one class per section.
+Each property is tested on the cases of the catalog in conftest providing what it needs, one class per method.
 """
 
 import numpy as np
@@ -16,7 +17,7 @@ def cases_with(
     ndims: tuple[int, ...] | None = None,
     require_mass: bool = True,
 ) -> list:
-    """One pytest.param (case, shape) per shape of each case tested on the mathematical properties, providing
+    """One pytest.param (case, shape) per shape of each case tested on the global consistency, providing
     `methods`, and the moments or a support bounded below if asked. ndims restricts the shapes to these numbers of
     dimensions. require_mass=False also includes the cases without mass, tested on shapes and broadcasting only"""
     return [
