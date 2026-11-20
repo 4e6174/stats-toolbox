@@ -8,6 +8,7 @@ from stats_toolbox.typing import (
     Density,
     Frequency,
     Probability,
+    RngLike,
     Shape,
     Value,
 )
@@ -69,7 +70,7 @@ class AffineTransformationDistribution(Distribution):
     def _cf(self, t: Frequency) -> CharacteristicValue:
         return np.exp(1j * self.loc * t) * self.baseline_distribution.cf(self.scale * t)
 
-    def sample_broadcast(self, n: int, shape: Shape) -> Value:
+    def sample_broadcast(self, n: int, shape: Shape, rng: RngLike = None) -> Value:
         check_shapes(self.shape, shape, mode="broadcast_to")
-        baseline_samples = self.baseline_distribution.sample_broadcast(n, shape)
+        baseline_samples = self.baseline_distribution.sample_broadcast(n, shape, rng)
         return self.scale * baseline_samples + self.loc

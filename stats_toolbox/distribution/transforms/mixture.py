@@ -3,7 +3,7 @@ from collections.abc import Sequence
 import numpy as np
 from numpy.typing import NDArray
 
-from stats_toolbox.distribution.core import Distribution
+from stats_toolbox.distribution.core import Distribution, as_rng
 from stats_toolbox.errors import InvalidArgumentError
 from stats_toolbox.numpy_engine.checks import broadcast_with_shape, check_shapes
 from stats_toolbox.typing import (
@@ -12,6 +12,7 @@ from stats_toolbox.typing import (
     Density,
     Frequency,
     Probability,
+    RngLike,
     Shape,
     Value,
 )
@@ -120,19 +121,20 @@ class MixtureDistribution(Distribution):
             [distrib.cf(t) for distrib in self.distributions]
         )
 
-    def sample_broadcast(self, n: int, shape: Shape) -> Value:
+    def sample_broadcast(self, n: int, shape: Shape, rng: RngLike = None) -> Value:
         check_shapes(self.shape, shape, mode="broadcast_to")
+        rng = as_rng(rng)
         cum_weights = np.cumsum(self.weights, axis=-1)
 
         # Sampling the distribution to use in each case
-        v = np.random.uniform(size=(n, *shape, 1))
+        v = rng.uniform(size=(n, *shape, 1))
         idx = np.minimum(
             (v >= cum_weights).sum(axis=-1, keepdims=True), len(self.distributions) - 1
         )
 
         # Independent draws of each distribution, at the full shape
         draws = np.stack(
-            [distrib.sample_broadcast(n, shape) for distrib in self.distributions],
+            [distrib.sample_broadcast(n, shape, rng) for distrib in self.distributions],
             axis=-1,
         )
 

@@ -138,15 +138,13 @@ def test_linear_approx_unset_raises_unsupported_operation():
 
 def test_sample_shape(built: Built):
     """sample(n) returns an array of shape (n, *dist.shape)."""
-    np.random.seed(3)
-    assert built.dist.sample(7).shape == (7, *built.shape)
+    assert built.dist.sample(7, rng=3).shape == (7, *built.shape)
 
 
 def test_sample_broadcast_shape(built: Built):
     """sample_broadcast(n, shape) returns an array of shape (n, *shape) for a shape enlarging dist.shape."""
-    np.random.seed(3)
     shape = (2, *built.shape)
-    assert built.dist.sample_broadcast(7, shape).shape == (7, *shape)
+    assert built.dist.sample_broadcast(7, shape, rng=3).shape == (7, *shape)
 
 
 def test_sample_broadcast_refuses_smaller_shape(built: Built):
@@ -155,6 +153,35 @@ def test_sample_broadcast_refuses_smaller_shape(built: Built):
         pytest.skip("a distribution of shape () broadcasts to any shape")
     with pytest.raises(ShapeError):
         built.dist.sample_broadcast(7, built.shape[1:])
+
+
+def test_sample_is_reproducible(built: Built):
+    """A seed gives the same samples, and a Generator is advanced by each draw."""
+    np.testing.assert_array_equal(
+        built.dist.sample(7, rng=0), built.dist.sample(7, rng=0)
+    )
+    shape = (2, *built.shape)
+    np.testing.assert_array_equal(
+        built.dist.sample_broadcast(7, shape, rng=0),
+        built.dist.sample_broadcast(7, shape, rng=0),
+    )
+    rng = np.random.default_rng(0)
+    assert not np.array_equal(
+        built.dist.sample(7, rng=rng), built.dist.sample(7, rng=rng)
+    )
+
+
+def test_sample_leaves_global_state_unchanged(built: Built):
+    """Sampling does not draw from the global numpy generator, with or without rng."""
+    state = np.random.get_state()
+    built.dist.sample(7, rng=0)
+    built.dist.sample(7)
+    after = np.random.get_state()
+    assert (
+        state[0] == after[0]
+        and np.array_equal(state[1], after[1])
+        and state[2:] == after[2:]
+    )
 
 
 # Handling of x

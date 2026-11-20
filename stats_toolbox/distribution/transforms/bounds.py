@@ -12,6 +12,7 @@ from stats_toolbox.typing import (
     Density,
     Frequency,
     Probability,
+    RngLike,
     Shape,
     Value,
 )
@@ -156,7 +157,7 @@ class CensoredDistribution(BoundedDistribution):
         baseline_icdf = self.baseline_distribution.icdf(x)
         return np.clip(baseline_icdf, self.bounds.lower, self.bounds.upper)
 
-    def sample_broadcast(self, n: int, shape: Shape) -> Value:
+    def sample_broadcast(self, n: int, shape: Shape, rng: RngLike = None) -> Value:
         check_shapes(self.shape, shape, mode="broadcast_to")
-        baseline_samples = self.baseline_distribution.sample_broadcast(n, shape)
+        baseline_samples = self.baseline_distribution.sample_broadcast(n, shape, rng)
         return np.clip(baseline_samples, self.bounds.lower, self.bounds.upper)

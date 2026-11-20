@@ -183,9 +183,7 @@ class TestSampling:
         """mean and var match the empirical moments of a large sample, within 5 standard errors."""
         n = 100_000
         dist = built.dist
-        # sample draws from the global numpy generator
-        np.random.seed(0)
-        samples = dist.sample(n)
+        samples = dist.sample(n, rng=0)
         std = np.sqrt(dist.var)
         np.testing.assert_array_less(
             np.abs(samples.mean(axis=0) - dist.mean), 5 * std / np.sqrt(n)
@@ -203,8 +201,7 @@ class TestSampling:
         """sample(n) draws the elements of the distribution independently of each other: every pair of elements is
         uncorrelated."""
         n = self.N_INDEPENDENCE
-        np.random.seed(0)
-        samples = built.dist.sample(n).reshape(n, -1)
+        samples = built.dist.sample(n, rng=0).reshape(n, -1)
         corr = np.corrcoef(samples, rowvar=False)
         off_diagonal = corr[~np.eye(len(corr), dtype=bool)]
         np.testing.assert_array_less(np.abs(off_diagonal), 5 / np.sqrt(n))
@@ -215,8 +212,7 @@ class TestSampling:
         """Uniforms of shape (n, 1, ..., 1) broadcast by the icdf over the elements give perfectly rank-correlated
         draws: sorted by the uniform, the draws of every element are non-decreasing."""
         n, shape = self.N_INDEPENDENCE, built.shape
-        np.random.seed(1)
-        u = np.random.uniform(size=(n, *(1,) * len(shape)))
+        u = np.random.default_rng(1).uniform(size=(n, *(1,) * len(shape)))
         samples = built.dist.icdf(u)
         assert samples.shape == (n, *shape)
         sorted_samples = samples[np.argsort(u.ravel())]

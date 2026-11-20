@@ -246,9 +246,7 @@ def test_censored_samples_hit_bounds():
     n = 100_000
     a, b = CENSORED_LOWER, CENSORED_UPPER
     censored = CensoredDistribution(CENSORED_BASELINE, Bounds(a, b))
-    # sample draws from the global numpy generator
-    np.random.seed(0)
-    samples = censored.sample(n)
+    samples = censored.sample(n, rng=0)
     for bound, atom in (
         (a, CENSORED_BASELINE.cdf(a)),
         (b, 1 - CENSORED_BASELINE.cdf(b)),

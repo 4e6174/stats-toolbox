@@ -1,8 +1,10 @@
+import numpy as np
 from numpy.typing import NDArray
 
 # General
 BroadcastableFloat = float | NDArray
 Shape = tuple[int, ...]
+RngLike = np.random.Generator | int | None  # Generator, seed, or None for fresh entropy
 
 # Methods IO
 Value = float | NDArray

@@ -97,9 +97,8 @@ def test_linear_approx_enlarged_axes_of_size_1(per_element_grid: bool):
 
 def test_linear_approx_sample_enlarged_axes_of_size_1():
     """sample_broadcast enlarges the axes of size 1 of a LinearApprox."""
-    np.random.seed(7)
     dist = linear_approx(normal_params(np.random.default_rng(8), (1,)), False)
-    assert dist.sample_broadcast(10, (2,)).shape == (10, 2)
+    assert dist.sample_broadcast(10, (2,), rng=7).shape == (10, 2)
 
 
 # Incompatible shapes
@@ -160,9 +159,8 @@ def test_bounds_enlarge_batched_baseline():
 @pytest.mark.parametrize("cls", [TruncatedDistribution, CensoredDistribution])
 def test_enlarged_samples_are_independent(cls):
     """The copies of an enlarged scalar baseline are sampled independently of each other."""
-    np.random.seed(0)
     dist = cls(Normal(0, 1), Bounds([-1.0, -1.0], [1.0, 1.0]))
-    samples = dist.sample(20_000)
+    samples = dist.sample(20_000, rng=0)
     assert abs(np.corrcoef(samples[:, 0], samples[:, 1])[0, 1]) < 0.05
 
 

@@ -4,7 +4,7 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.special import erf
 
-from stats_toolbox.distribution.core import Distribution
+from stats_toolbox.distribution.core import Distribution, as_rng
 from stats_toolbox.errors import InvalidArgumentError
 from stats_toolbox.numpy_engine.checks import (
     check_shapes,
@@ -16,6 +16,7 @@ from stats_toolbox.typing import (
     Density,
     Frequency,
     Probability,
+    RngLike,
     Shape,
     Value,
 )
@@ -95,8 +96,9 @@ class KDEDistribution(Distribution):
         empirical_cf = np.exp(1j * t[..., np.newaxis] * samples).mean(axis=-1)
         return np.exp(-((self.kernel_std * t) ** 2) / 2) * empirical_cf
 
-    def sample_broadcast(self, n: int, shape: Shape) -> Value:
+    def sample_broadcast(self, n: int, shape: Shape, rng: RngLike = None) -> Value:
         check_shapes(self.shape, shape, mode="broadcast_to")
+        rng = as_rng(rng)
 
         # Brodcast samples to potential new axes given by shape
         n_samples = self.samples.shape[0]
@@ -105,8 +107,8 @@ class KDEDistribution(Distribution):
 
         # Pick a random observed sample for each element
         size = (n, *shape)
-        indexes = np.random.randint(0, n_samples, size=size)
+        indexes = rng.integers(0, n_samples, size=size)
         picked = np.take_along_axis(samples, indexes, axis=0)
 
         # Add kernel noise on the picked samples
-        return picked + np.random.normal(size=size) * self.kernel_std
+        return picked + rng.normal(size=size) * self.kernel_std

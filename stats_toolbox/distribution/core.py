@@ -11,9 +11,17 @@ from stats_toolbox.typing import (
     Density,
     Frequency,
     Probability,
+    RngLike,
     Shape,
     Value,
 )
+
+
+def as_rng(rng: RngLike) -> np.random.Generator:
+    """Generator from a Generator (returned as is), a seed, or None (fresh entropy).
+    A method passing rng to several draws converts it once and passes the Generator on, so that a seed is not
+    reused: the draws would be identical. A method forwarding rng to a single draw can pass it as is."""
+    return np.random.default_rng(rng)
 
 
 class Distribution(ABC):
@@ -79,11 +87,11 @@ class Distribution(ABC):
     def _cf(self, t: Frequency) -> CharacteristicValue:
         """Characteristic function, complex128 output"""
 
-    def sample(self, n: int) -> Value:
-        return self.sample_broadcast(n, self.shape)
+    def sample(self, n: int, rng: RngLike = None) -> Value:
+        return self.sample_broadcast(n, self.shape, rng)
 
-    def sample_broadcast(self, n: int, shape: Shape) -> Value:
+    def sample_broadcast(self, n: int, shape: Shape, rng: RngLike = None) -> Value:
         # Independent samples in each coordinate of shape, self.shape broadcast to it. Shape (n, *shape)
         check_shapes(self.shape, shape, mode="broadcast_to")
-        u = np.random.uniform(size=(n, *shape))
+        u = as_rng(rng).uniform(size=(n, *shape))
         return self.icdf(u)
