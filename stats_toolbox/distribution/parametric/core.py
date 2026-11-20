@@ -4,13 +4,13 @@ from collections.abc import Sequence
 import numpy as np
 from numpy.typing import NDArray
 
+from stats_toolbox._numpy_engine.checks import broadcast_with_shape
 from stats_toolbox.distribution.core import Distribution
 from stats_toolbox.distribution.utils import (
     check_finite,
     check_positive,
     read_only_array,
 )
-from stats_toolbox.numpy_engine.checks import broadcast_with_shape
 from stats_toolbox.typing import BroadcastableFloat, Shape
 
 

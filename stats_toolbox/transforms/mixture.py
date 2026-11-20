@@ -3,10 +3,10 @@ from collections.abc import Sequence
 import numpy as np
 from numpy.typing import NDArray
 
+from stats_toolbox._numpy_engine.checks import broadcast_with_shape, check_shapes
 from stats_toolbox.distribution.core import Distribution, as_rng
 from stats_toolbox.distribution.utils import read_only_array
 from stats_toolbox.errors import InvalidArgumentError, UnsupportedOperationError
-from stats_toolbox.numpy_engine.checks import broadcast_with_shape, check_shapes
 from stats_toolbox.typing import (
     BroadcastableFloat,
     CharacteristicValue,

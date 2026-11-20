@@ -14,17 +14,20 @@ Everything works on batches: a distribution object holds an array of independent
 - `KDEDistribution`: gaussian kernel density estimate from observed samples
 - `LinearApproxDistribution`: distribution defined by piecewise linear approximations on grids
 
-**Transforms** (`stats_toolbox.distribution.transforms`) build a new distribution from existing ones.
+**Transforms** (`stats_toolbox.transforms`) build a new distribution from existing ones.
 
 - `AffineTransformationDistribution`: `aX + b`
 - `TruncatedDistribution`: conditioning on bounds, `X | a < X < b`
 - `CensoredDistribution`: clipping to bounds, `min(max(X, a), b)`
 - `MixtureDistribution`: weighted mixture of several distributions
 
-**Numpy engine** (`stats_toolbox.numpy_engine`) is the computational core of the repo: batched numpy routines on functions sampled on grids, on which the distributions rely. Some of its tools are useful on their own, for instance to compute the distribution of a sum of independent variables:
+**Convolution** (`stats_toolbox.convolution`) computes the distribution of a sum of independent variables, on a grid, by Fourier methods.
 
-- `FourierGrid`, `pdf_to_cf`, `cf_to_pdf`: Fourier inversion between density and characteristic function
-- `convolve_pdf_values`, `convolve_cf_values`: convolution of densities or characteristic functions
+- `convolve`: sum of independent distributions, returned as a `LinearApproxDistribution`
+- `FourierGrid`: regular grid of the computation, with its dual frequency grid
+- `stats_toolbox.convolution.arrays`: advanced API on values sampled on a grid, `convolve_pdf_values`, `convolve_cf_values`, `fourier_transform` and `inverse_fourier_transform`
+
+The numerical routines behind these tools live in `stats_toolbox._numpy_engine`, an internal module that is not part of the public API.
 
 ## Installation
 
@@ -49,7 +52,7 @@ uv run pytest
 import numpy as np
 
 from stats_toolbox.distribution import Normal, as_grid_points
-from stats_toolbox.distribution.transforms import Bounds, TruncatedDistribution
+from stats_toolbox.transforms import Bounds, TruncatedDistribution
 
 # Three normal distributions, shape (3,)
 dist = Normal(mean=[0.0, 1.0, 2.0], std=1.0)
@@ -64,7 +67,20 @@ samples = positive.sample(1000, rng=0)  # (1000, 3)
 assert (samples >= 0).all()
 ```
 
+Sum of independent variables, computed on a grid that covers the support of the sum:
+
+```python
+from stats_toolbox.convolution import FourierGrid, convolve
+from stats_toolbox.distribution import Exponential
+
+grid = FourierGrid(x0=-10.0, dx=0.02, n=2**11)  # covers [-10, 30.9]
+total = convolve([Normal(mean=2.0, std=1.0), Exponential(mean=1.5)], grid)
+total.mean  # 3.5, exact
+total.cdf(5.0)  # P(X + Y <= 5)
+```
+
 ## Documentation
 
 - [Working with distribution shapes](docs/broadcasting.md): the broadcasting rule, recipes and good practices
+- [Sums of independent variables](docs/convolution.md): choice of the grid, accuracy, advanced API on arrays
 - [Tests](docs/tests.md): organization of the tests, and what to write when adding a distribution

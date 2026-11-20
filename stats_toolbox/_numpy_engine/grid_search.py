@@ -14,14 +14,14 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from stats_toolbox.errors import ShapeError
-from stats_toolbox.numpy_engine.checks import (
+from stats_toolbox._numpy_engine.checks import (
     check_indexes_along_axis,
     check_no_nan,
     check_shapes,
     check_sorted_ascending,
     check_sufficient_size,
 )
+from stats_toolbox.errors import ShapeError
 
 
 def check_values_match_grid(values: NDArray, grid: NDArray) -> None:

@@ -108,14 +108,13 @@ dist.cdf(samples)  # (1000, 3)
 `FourierGrid.t` has shape `(n,)` for a shared grid. Add the distribution axes the same way as for any other grid:
 
 ```python
-from stats_toolbox.numpy_engine import FourierGrid, convolve_cf_values
+from stats_toolbox.convolution import FourierGrid
 
 grid = FourierGrid(x0=-10.0, dx=0.1, n=256)
 cf_values = dist.cf(as_grid_points(grid.t, dist))  # (256, 3)
-convolve_cf_values(cf_values, axis=-1)  # (256,)
 ```
 
-The result follows the convention of the Fourier and convolution modules: axis 0 is the grid axis, and the following axes are batch axes. For example, `convolve_cf_values(cf_values, axis=-1)` gives the characteristic function of the sum of the 3 variables, with shape `(256,)`.
+To sum independent distributions, use `convolve` from `stats_toolbox.convolution`: it follows the broadcasting rule, and takes care of the grid axes. See [convolution.md](convolution.md).
 
 ## 5. Building distributions
 
@@ -147,7 +146,7 @@ Axis 0 of the grids and the samples is the axis of points. It is not part of `di
 Bounds broadcast with the baseline distribution, **and can enlarge it**. A scalar baseline can be conditioned by different bounds, which gives one distribution per bound:
 
 ```python
-from stats_toolbox.distribution.transforms import Bounds, TruncatedDistribution
+from stats_toolbox.transforms import Bounds, TruncatedDistribution
 
 base = Normal(mean=0.0, std=1.0)  # shape ()
 trunc = TruncatedDistribution(base, Bounds(lower=[-1.0, -2.0, -3.0], upper=5.0))
@@ -182,4 +181,4 @@ The three elements are **independent copies** of the baseline, each truncated by
 
 ## 8. Out of scope
 
-The `numpy_engine` modules (interpolation, Fourier, convolution) use a different convention: axis 0 is the axis of grid points, and the following axes are batch axes. They do not apply this broadcasting rule. Read the docstrings of these modules before using them directly.
+`stats_toolbox.convolution.arrays` works on arrays of values sampled on a grid, with a different convention: axis 0 is the axis of grid points, and the following axes are batch axes. It does not apply this broadcasting rule. `convolve` from `stats_toolbox.convolution` does: prefer it, and see [convolution.md](convolution.md) before using the arrays directly.

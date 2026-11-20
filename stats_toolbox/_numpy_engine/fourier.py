@@ -1,9 +1,15 @@
-"""Fourier transforms between densities and characteristic functions on regular grids.
+"""Continuous Fourier transform of functions sampled on regular grids, computed by FFT.
 
-Convention of the numpy engine, different from the broadcasting rule of the distributions: axis 0 is the axis
-of the grid points, and the following axes (m1,...,mN) are batch axes. To feed these functions from a
-distribution, evaluate it on a grid with len(dist.shape) unit axes on the right, with as_grid_points from
-stats_toolbox.distribution: dist.cf(as_grid_points(grid.t, dist)).
+Conventions:
+- transform: F(t) = integral of f(x) e^{itx} dx, the sign of the characteristic functions of probability;
+- inverse: f(x) = 1 / (2 pi) * integral of F(t) e^{-itx} dt.
+
+The functions can be complex. The transform is exact for the periodized function: f must be negligible outside the
+grid [x0, x0 + n * dx), otherwise its values wrap around from one edge to the other, and F must be negligible
+beyond the Nyquist frequency pi / dx.
+
+Convention of the numpy engine: axis 0 is the axis of the grid points, and the following axes (m1,...,mN) are batch
+axes, broadcasting with the batch of the grid.
 """
 
 from dataclasses import dataclass
@@ -22,10 +28,10 @@ def _expand_to_batch(a: NDArray, batch_ndim: int, has_grid_axis: bool) -> NDArra
 
 @dataclass(frozen=True)
 class FourierGrid:
-    """Regular grid of n points x0 + dx * k, with its dual frequency grid for Fourier inversion.
+    """Regular grid of n points x0 + dx * k, with its dual frequency grid for the Fourier transform.
 
-    The width n * dx must cover the support of the density, otherwise the mass wraps around from one edge to
-    the other. The step dx must be small enough for the characteristic function to vanish at pi / dx.
+    The width n * dx must cover the region where the function is not negligible, otherwise its values wrap around
+    from one edge to the other. The step dx must be small enough for the transform to vanish at pi / dx.
 
     Args:
         x0 (float | NDArray): Start of the grid. Scalar, or broadcastable with dx for a grid per element.
@@ -91,33 +97,34 @@ def _prepare(
     )
 
 
-def cf_to_pdf(cf_values: NDArray, grid: FourierGrid) -> NDArray:
-    """Density from a characteristic function, by Fourier inversion. Inverse of pdf_to_cf.
+def fourier_transform(values: NDArray, grid: FourierGrid) -> NDArray:
+    """Fourier transform F(t) = integral of f(x) e^{itx} dx. Inverse of inverse_fourier_transform.
 
     Args:
-        cf_values (NDArray): Characteristic function on grid.t, in FFT ordering. Shape (n, m1, ..., mN), the
-            batch axes broadcasting with those of the grid.
-        grid (FourierGrid): Grid of the density.
+        values (NDArray): Function f on grid.x, negligible outside the grid. Shape (n, m1, ..., mN), the batch axes
+            broadcasting with those of the grid.
+        grid (FourierGrid): Grid of the function.
 
     Returns:
-        NDArray: Density on grid.x, not clipped: values can be slightly negative. Shape (n, m1, ..., mN).
+        NDArray: Complex transform on grid.t, in FFT ordering: sort it with np.fft.fftshift(..., axes=0).
+            Shape (n, m1, ..., mN) broadcast with the batch of the grid.
     """
-    phi, t, x0, dx = _prepare(cf_values, grid)
-    return np.fft.fft(phi * np.exp(-1j * t * x0), axis=0).real / (grid.n * dx)
+    function, t, x0, dx = _prepare(values, grid)
+    # ifft carries a 1/n factor, with the opposite sign of the exponent compared to inverse_fourier_transform
+    return np.fft.ifft(function, axis=0) * grid.n * dx * np.exp(1j * t * x0)
 
 
-def pdf_to_cf(pdf_values: NDArray, grid: FourierGrid) -> NDArray:
-    """Characteristic function from a density, by Fourier transform. Inverse of cf_to_pdf.
+def inverse_fourier_transform(values: NDArray, grid: FourierGrid) -> NDArray:
+    """Inverse Fourier transform f(x) = 1 / (2 pi) * integral of F(t) e^{-itx} dt. Inverse of fourier_transform.
 
     Args:
-        pdf_values (NDArray): Density on grid.x, negligible outside the grid. Shape (n, m1, ..., mN), the batch
-            axes broadcasting with those of the grid.
-        grid (FourierGrid): Grid of the density.
+        values (NDArray): Transform F on grid.t, in FFT ordering, negligible beyond pi / grid.dx.
+            Shape (n, m1, ..., mN), the batch axes broadcasting with those of the grid.
+        grid (FourierGrid): Grid of the function.
 
     Returns:
-        NDArray: Characteristic function on grid.t, in FFT ordering: sort it with np.fft.fftshift(..., axes=0).
-            Shape (n, m1, ..., mN).
+        NDArray: Complex function on grid.x. Take its real part when the function is known to be real.
+            Shape (n, m1, ..., mN) broadcast with the batch of the grid.
     """
-    f, t, x0, dx = _prepare(pdf_values, grid)
-    # ifft carries a 1/n factor, with the opposite sign of the exponent compared to cf_to_pdf
-    return np.fft.ifft(f, axis=0) * grid.n * dx * np.exp(1j * t * x0)
+    transform, t, x0, dx = _prepare(values, grid)
+    return np.fft.fft(transform * np.exp(-1j * t * x0), axis=0) / (grid.n * dx)

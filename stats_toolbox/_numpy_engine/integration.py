@@ -1,0 +1,51 @@
+"""Integration of functions sampled on grids, by the trapezoidal rule.
+
+The trapezoidal rule integrates exactly the piecewise linear interpolation of the values, as built by
+linear_interpolation: a function normalized here integrates to 1 once interpolated.
+
+Convention of the numpy engine: axis 0 is the axis of the grid points, and the following axes (m1,...,mN) are batch
+axes. The grid x has shape (n,), shared by all elements of y, or the shape of y.
+"""
+
+import numpy as np
+from numpy.typing import NDArray
+
+from stats_toolbox.errors import GridError
+
+
+def cumulative_trapezoid(y: NDArray, x: NDArray) -> NDArray:
+    """Integral of the linear interpolation of y from the first grid point, at each grid point.
+
+    Args:
+        y (NDArray): Values on x. Shape (n, m1, ..., mN).
+        x (NDArray): Grid, increasing along axis 0. Shape (n,) or (n, m1, ..., mN).
+
+    Returns:
+        NDArray: Integrals, 0 at the first grid point. Shape of y.
+    """
+    dx = np.diff(x, axis=0)
+    dx = dx.reshape(dx.shape + (1,) * (y.ndim - x.ndim))
+    steps = (y[1:] + y[:-1]) / 2 * dx
+    return np.concatenate([np.zeros_like(y[:1]), np.cumsum(steps, axis=0)], axis=0)
+
+
+def normalize_integral(y: NDArray, x: NDArray) -> NDArray:
+    """Divide y by its integral on the grid, so that its linear interpolation integrates to 1.
+
+    Args:
+        y (NDArray): Values on x. Shape (n, m1, ..., mN).
+        x (NDArray): Grid, increasing along axis 0. Shape (n,) or (n, m1, ..., mN).
+
+    Returns:
+        NDArray: Normalized values. Shape of y.
+
+    Raises:
+        GridError: If the integral is not strictly positive for some element.
+    """
+    integral = cumulative_trapezoid(y, x)[-1]
+    if not np.all(integral > 0):
+        raise GridError(
+            f"Expected a strictly positive integral on the grid, "
+            f"got {np.count_nonzero(~(integral > 0))} element(s) with a non positive integral"
+        )
+    return y / integral

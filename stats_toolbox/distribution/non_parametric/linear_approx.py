@@ -3,13 +3,13 @@ from typing import Literal
 import numpy as np
 from numpy.typing import NDArray
 
+from stats_toolbox._numpy_engine.checks import (
+    check_shapes,
+)
+from stats_toolbox._numpy_engine.linear_interpolation import LinearInterpolator
 from stats_toolbox.distribution.core import Distribution
 from stats_toolbox.distribution.utils import check_attr_set
 from stats_toolbox.errors import InvalidArgumentError
-from stats_toolbox.numpy_engine.checks import (
-    check_shapes,
-)
-from stats_toolbox.numpy_engine.linear_interpolation import LinearInterpolator
 from stats_toolbox.typing import (
     BroadcastableFloat,
     CharacteristicValue,
