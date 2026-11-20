@@ -5,6 +5,7 @@ from numpy.typing import NDArray
 
 from stats_toolbox.distribution.core import Distribution
 from stats_toolbox.distribution.utils import check_attr_set
+from stats_toolbox.errors import InvalidArgumentError
 from stats_toolbox.numpy_engine.checks import (
     check_shapes,
 )
@@ -54,7 +55,7 @@ class LinearApproxDistribution(Distribution):
             case "var":
                 self._var = value
             case _:
-                raise ValueError(f"Unknown property {property!r}")
+                raise InvalidArgumentError(f"Unknown property {property!r}")
 
     def set_method(
         self,
@@ -86,7 +87,7 @@ class LinearApproxDistribution(Distribution):
             case "cf":
                 self.cf_approx = LinearInterpolator(x_grid, y_grid)
             case _:
-                raise ValueError(f"Unknown method {method!r}")
+                raise InvalidArgumentError(f"Unknown method {method!r}")
 
     @property
     def shape(self) -> Shape:

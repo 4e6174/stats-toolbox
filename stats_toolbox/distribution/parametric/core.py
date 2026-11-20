@@ -4,11 +4,15 @@ import numpy as np
 from numpy.typing import NDArray
 
 from stats_toolbox.distribution.core import Distribution
+from stats_toolbox.errors import ShapeError
+from stats_toolbox.numpy_engine.checks import broadcast_with_shape
 from stats_toolbox.typing import BroadcastableFloat, Shape
 
 
 def _broadcast_params_shape(params: dict[str, NDArray]) -> Shape:
-    return np.broadcast_shapes(*(param.shape for param in params.values()))
+    return broadcast_with_shape(
+        [param.shape for param in params.values()], list(params)
+    )
 
 
 class Parameters:
@@ -38,7 +42,7 @@ class Parameters:
         params = {**self._params, name: np.asarray(value, dtype=np.float64)}
         shape = _broadcast_params_shape(params)
         if shape != self._shape:
-            raise ValueError(
+            raise ShapeError(
                 f"Cannot change the shape of the parameters from {self._shape} to {shape}: build a new distribution instead"
             )
         self._params = params

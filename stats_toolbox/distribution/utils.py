@@ -3,6 +3,7 @@ from functools import wraps
 import numpy as np
 
 from stats_toolbox.distribution.core import Distribution
+from stats_toolbox.errors import InvalidArgumentError, UnsupportedOperationError
 from stats_toolbox.typing import Density, Probability, Value
 
 
@@ -12,7 +13,9 @@ def support(lower: float = -np.inf, upper: float = np.inf):
     Outside the support, the pdf is 0, and the cdf is 0 below lower and 1 from upper on (so cdf(upper) = 1).
     """
     if not lower < upper:
-        raise ValueError(f"The support needs lower < upper, got [{lower}, {upper}]")
+        raise InvalidArgumentError(
+            f"The support needs lower < upper, got [{lower}, {upper}]"
+        )
 
     def restrict_pdf(method):
         @wraps(method)
@@ -49,8 +52,9 @@ def check_attr_set(attr_name):
         @wraps(method)
         def wrapper(self, *args, **kwargs):
             if getattr(self, attr_name, None) is None:
-                raise AttributeError(
-                    "Method or property is not set. Please set with setter methods before use."
+                raise UnsupportedOperationError(
+                    f"{method.__name__.lstrip('_')} is not available for {type(self).__name__}: "
+                    "set it with the setter methods before use"
                 )
             return method(self, *args, **kwargs)
 

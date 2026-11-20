@@ -27,7 +27,7 @@ from stats_toolbox.distribution.special.bounds import (
     CensoredDistribution,
     TruncatedDistribution,
 )
-from stats_toolbox.numpy_engine.checks import BroadcastError
+from stats_toolbox.errors import BroadcastError
 
 # Output shape
 

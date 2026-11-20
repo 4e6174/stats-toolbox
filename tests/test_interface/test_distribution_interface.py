@@ -10,7 +10,11 @@ from stats_toolbox.distribution import LinearApproxDistribution
 from stats_toolbox.distribution.core import Distribution
 from stats_toolbox.distribution.parametric.core import Parameters
 from stats_toolbox.distribution.parametric.implem import Exponential, Normal
-from stats_toolbox.numpy_engine.checks import NumpyEngineError
+from stats_toolbox.errors import (
+    InvalidArgumentError,
+    ShapeError,
+    UnsupportedOperationError,
+)
 
 # Output types
 
@@ -58,9 +62,9 @@ def test_parameters_set_keeps_shape():
     params = Parameters({"mean": [0.0, 1.0], "std": 1.0})
     params.set("std", [2, 3])
     assert params.get("std").dtype == np.float64
-    with pytest.raises(ValueError, match="shape"):
+    with pytest.raises(ShapeError, match="shape"):
         params.set("mean", [0.0, 1.0, 2.0])
-    with pytest.raises(ValueError, match="shape"):
+    with pytest.raises(ShapeError, match="shape"):
         params.set("std", np.ones((4, 2)))
     # A refused change leaves the parameters as they were
     assert params.get("mean").shape == (2,)
@@ -99,7 +103,7 @@ def test_linear_approx_properties_are_broadcast():
     dist.set_property("var", [1, 2, 3, 4])
     np.testing.assert_array_equal(dist.mean, np.ones((3, 4)))
     np.testing.assert_array_equal(dist.var, np.tile([1.0, 2.0, 3.0, 4.0], (3, 1)))
-    with pytest.raises(NumpyEngineError):
+    with pytest.raises(ShapeError):
         dist.set_property("mean", [1.0, 2.0])
     scalar = LinearApproxDistribution(())
     scalar.set_property("mean", 2)
@@ -113,8 +117,17 @@ def test_linear_approx_set_method_accepts_lists():
     dist.set_method("cf", [-1, 0, 1], [[0.5, 0.5], [1, 1], [0.5, 0.5]])
     assert dist.cdf(0.5).shape == (2,)
     assert dist.cf(0.5).dtype == np.complex128
-    with pytest.raises(ValueError, match="Unknown method"):
+    with pytest.raises(InvalidArgumentError, match="Unknown method"):
         dist.set_method("sf", [0, 1], [[0, 0], [1, 1]])
+
+
+def test_linear_approx_unset_raises_unsupported_operation():
+    """A method or property used before being set raises UnsupportedOperationError, naming it."""
+    dist = LinearApproxDistribution((2,))
+    with pytest.raises(UnsupportedOperationError, match="^pdf is not available"):
+        dist.pdf(0.0)
+    with pytest.raises(UnsupportedOperationError, match="^mean is not available"):
+        _ = dist.mean
 
 
 # Sampling
@@ -137,7 +150,7 @@ def test_sample_broadcast_refuses_smaller_shape(built: Built):
     """sample_broadcast raises when dist.shape does not broadcast to the requested shape."""
     if built.shape == ():
         pytest.skip("a distribution of shape () broadcasts to any shape")
-    with pytest.raises(NumpyEngineError):
+    with pytest.raises(ShapeError):
         built.dist.sample_broadcast(7, built.shape[1:])
 
 

@@ -11,6 +11,8 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from stats_toolbox.errors import BroadcastError, GridError, ShapeError
+
 
 def _expand_to_batch(a: NDArray, batch_ndim: int, has_grid_axis: bool) -> NDArray:
     """Left-pad the batch axes of a, to broadcast against an array of shape (n,m1,...,mN).
@@ -44,9 +46,9 @@ class FourierGrid:
         object.__setattr__(self, "x0", np.asarray(self.x0, dtype=np.float64))
         object.__setattr__(self, "dx", np.asarray(self.dx, dtype=np.float64))
         if not np.all(self.dx > 0):
-            raise ValueError("Grid step must be strictly positive")
+            raise GridError("Grid step must be strictly positive")
         if self.n < 2:
-            raise ValueError("Grid must contain at least 2 points")
+            raise GridError("Grid must contain at least 2 points")
 
     @property
     def batch_shape(self) -> tuple[int, ...]:
@@ -74,13 +76,13 @@ def _prepare(
     """Validate values against grid, and return (values, t, x0, dx) with batch axes aligned for broadcasting"""
     values = np.asarray(values)
     if values.ndim < 1 or values.shape[0] != grid.n:
-        raise ValueError(
+        raise ShapeError(
             f"Values must have {grid.n} points on axis 0, got shape {values.shape}"
         )
     try:
         target_shape = np.broadcast_shapes(grid.batch_shape, values.shape[1:])
     except ValueError as e:
-        raise ValueError(
+        raise BroadcastError(
             f"Batch shape {values.shape[1:]} of the values is not compatible with the one of the grid "
             f"{grid.batch_shape}"
         ) from e

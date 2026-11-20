@@ -4,6 +4,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from stats_toolbox.distribution.core import Distribution
+from stats_toolbox.errors import InvalidArgumentError
 from stats_toolbox.numpy_engine.checks import broadcast_with_shape, check_shapes
 from stats_toolbox.typing import (
     BroadcastableFloat,
@@ -29,9 +30,9 @@ class MixtureDistribution(Distribution):
         weights: Sequence[BroadcastableFloat],
     ):
         if len(distributions) == 0:
-            raise ValueError("A mixture needs at least one distribution")
+            raise InvalidArgumentError("A mixture needs at least one distribution")
         if len(weights) != len(distributions):
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"Expected one weight per distribution, got {len(weights)} weights "
                 f"for {len(distributions)} distributions"
             )
@@ -64,12 +65,12 @@ class MixtureDistribution(Distribution):
         )
 
         if not np.isfinite(stacked).all():
-            raise ValueError("Weights must be finite")
+            raise InvalidArgumentError("Weights must be finite")
         if (stacked < 0).any():
-            raise ValueError("Weights must be non-negative")
+            raise InvalidArgumentError("Weights must be non-negative")
         total = stacked.sum(axis=-1, keepdims=True)
         if (total <= 0).any():
-            raise ValueError(
+            raise InvalidArgumentError(
                 "Weights must have a strictly positive sum over the distributions, for each element"
             )
 

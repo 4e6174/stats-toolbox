@@ -14,8 +14,8 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from stats_toolbox.errors import ShapeError
 from stats_toolbox.numpy_engine.checks import (
-    NumpyEngineError,
     check_indexes_along_axis,
     check_no_nan,
     check_shapes,
@@ -30,7 +30,7 @@ def check_values_match_grid(values: NDArray, grid: NDArray) -> None:
     This check is cheap and always performed."""
     if grid.ndim > 1:
         if values.ndim != grid.ndim:
-            raise NumpyEngineError(
+            raise ShapeError(
                 f"Expected values with {grid.ndim} dimensions like the grid, got shape {values.shape}"
             )
         check_shapes(grid.shape[1:], values.shape[1:], mode="broadcast_to")

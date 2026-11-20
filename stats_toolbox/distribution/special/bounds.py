@@ -4,6 +4,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from stats_toolbox.distribution.core import Distribution
+from stats_toolbox.errors import InvalidArgumentError
 from stats_toolbox.numpy_engine.checks import broadcast_with_shape, check_shapes
 from stats_toolbox.typing import (
     BroadcastableFloat,
@@ -29,7 +30,9 @@ class Bounds:
             (self.lower.shape, self.upper.shape), ("lower bound", "upper bound")
         )
         if not np.all(self.lower < self.upper):
-            raise ValueError("Lower bound must be strictly lesser than upper bound")
+            raise InvalidArgumentError(
+                "Lower bound must be strictly lesser than upper bound"
+            )
 
     @property
     def shape(self) -> Shape:
@@ -84,7 +87,7 @@ class TruncatedDistribution(BoundedDistribution):
     def __init__(self, distribution: Distribution, bounds: Bounds):
         super().__init__(distribution, bounds)
         if not np.all(self.mass > 0):
-            raise ValueError(
+            raise InvalidArgumentError(
                 "Baseline distribution has no probability mass within the bounds"
             )
 

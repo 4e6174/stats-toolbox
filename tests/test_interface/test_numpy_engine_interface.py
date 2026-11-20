@@ -8,11 +8,13 @@ requires values of shape exactly (n_values, m1, ..., mN).
 import numpy as np
 import pytest
 
-from stats_toolbox.numpy_engine.checks import (
+from stats_toolbox.errors import (
     BroadcastError,
-    NumpyEngineError,
-    broadcast_with_shape,
+    GridError,
+    InvalidArgumentError,
+    ShapeError,
 )
+from stats_toolbox.numpy_engine.checks import broadcast_with_shape
 from stats_toolbox.numpy_engine.convolution import (
     convolve_cf_values,
     convolve_pdf_values,
@@ -73,9 +75,9 @@ def test_search_on_batched_grid_accepts_points_axis(shape):
 @pytest.mark.parametrize("shape", REFUSED_ON_GRID_3)
 def test_search_on_batched_grid_refuses_other_shapes(shape, make_checks):
     """On a grid (n_grid, 3), any other shape of values raises, even with make_checks=False."""
-    with pytest.raises(NumpyEngineError):
+    with pytest.raises(ShapeError):
         multi_dim_index_search(_values(shape), GRID_3, make_checks=make_checks)
-    with pytest.raises(NumpyEngineError):
+    with pytest.raises(ShapeError):
         multi_dim_value_search(_indexes(shape), GRID_3, make_checks=make_checks)
 
 
@@ -98,7 +100,7 @@ def test_interpolator_on_batched_y_grid(x_grid, make_checks):
         assert interpolator(_values(shape)).shape == shape
     for shape in REFUSED_ON_GRID_3:
         # A shared x grid does not relax the contract: the y grid sets the shape of x
-        with pytest.raises(NumpyEngineError):
+        with pytest.raises(ShapeError):
             interpolator(_values(shape))
 
 
@@ -115,7 +117,7 @@ def test_interpolator_on_1d_grids_accepts_any_shape(shape):
 def test_fourier_grid_refuses_invalid_parameters():
     """A non positive step or fewer than 2 points raise."""
     for x0, dx, n in [(0.0, 0.0, 8), (0.0, np.array([1.0, -1.0]), 8), (0.0, 1.0, 1)]:
-        with pytest.raises(ValueError):
+        with pytest.raises(GridError):
             FourierGrid(x0, dx, n)
 
 
@@ -132,10 +134,10 @@ def test_fourier_shapes(transform):
 def test_fourier_refuses_wrong_shapes(transform):
     """The grid axis is never guessed, and the batch must be compatible with the one of the grid."""
     for shape in [(), (N + 1,), (N + 1, 3)]:
-        with pytest.raises(ValueError):
+        with pytest.raises(ShapeError):
             transform(_values(shape), GRID)
     for batch in [(2,), (4, 2)]:
-        with pytest.raises(ValueError):
+        with pytest.raises(BroadcastError):
             transform(_values((N,) + batch), GRID_BATCH)
 
 
@@ -150,12 +152,14 @@ def test_convolve_removes_the_summed_axis(axis, expected):
     assert convolve_pdf_values(values, GRID, axis=axis).shape == expected
 
 
-@pytest.mark.parametrize("axis", [0, 3, -4])
-def test_convolve_refuses_grid_axis_and_out_of_bounds(axis):
+@pytest.mark.parametrize(
+    "axis, error", [(0, InvalidArgumentError), (3, ShapeError), (-4, ShapeError)]
+)
+def test_convolve_refuses_grid_axis_and_out_of_bounds(axis, error):
     """Axis 0 is the grid axis and cannot be summed, and an axis out of bounds raises."""
-    with pytest.raises(ValueError):
+    with pytest.raises(error):
         convolve_cf_values(_values((N, 2, 4)), axis=axis)
-    with pytest.raises(ValueError):
+    with pytest.raises(error):
         convolve_pdf_values(_values((N, 2, 4)), GRID, axis=axis)
 
 
@@ -164,7 +168,7 @@ def test_convolve_pdf_values_grid_batch_is_aligned_on_the_values():
     the last axis, but the grid cannot differ from one summed variable to another."""
     grid = FourierGrid(np.array([[-4.0], [-3.0], [-2.0]]), 0.5, N)
     assert convolve_pdf_values(_values((N, 3, 4)), grid).shape == (N, 3)
-    with pytest.raises(ValueError):
+    with pytest.raises(GridError):
         convolve_pdf_values(_values((N, 3, 4)), FourierGrid(np.zeros((3, 4)), 0.5, N))
 
 

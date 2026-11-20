@@ -5,8 +5,8 @@ from numpy.typing import NDArray
 from scipy.special import erf
 
 from stats_toolbox.distribution.core import Distribution
+from stats_toolbox.errors import InvalidArgumentError
 from stats_toolbox.numpy_engine.checks import (
-    check_no_nan,
     check_shapes,
     check_sufficient_size,
 )
@@ -36,12 +36,15 @@ class KDEDistribution(Distribution):
     def __init__(self, samples: Value, kernel_std: BroadcastableFloat):
         samples = np.array(samples, dtype=np.float64)
         check_sufficient_size(samples, axis=0, min_size=1)
-        check_no_nan(samples)
+        if np.isnan(samples).any():
+            raise InvalidArgumentError("KDE samples must not contain NaN")
         self.samples = samples
 
         check_shapes(np.shape(kernel_std), self.shape, mode="broadcast_to")
         if not np.all(np.asarray(kernel_std) > 0):
-            raise ValueError("Kernel standard deviation must be strictly positive")
+            raise InvalidArgumentError(
+                "Kernel standard deviation must be strictly positive"
+            )
         self.kernel_std = np.broadcast_to(
             np.asarray(kernel_std, dtype=np.float64), self.shape
         )

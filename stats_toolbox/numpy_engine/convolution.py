@@ -9,18 +9,19 @@ dist.cf(grid.t.reshape(grid.t.shape + (1,) * len(dist.shape))).
 import numpy as np
 from numpy.typing import NDArray
 
+from stats_toolbox.errors import GridError, InvalidArgumentError, ShapeError
 from stats_toolbox.numpy_engine.fourier import FourierGrid, cf_to_pdf, pdf_to_cf
 
 
 def _check_batch_axis(ndim: int, axis: int) -> int:
     """Normalize axis, and check that it is a batch axis (not the grid axis 0)"""
     if not -ndim <= axis < ndim:
-        raise ValueError(
+        raise ShapeError(
             f"Axis {axis} is out of bounds for an array of dimension {ndim}"
         )
     axis = axis % ndim
     if axis == 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             "Axis 0 is the grid axis: the convolution must be done along a batch axis"
         )
     return axis
@@ -34,7 +35,7 @@ def _grid_without_axis(grid: FourierGrid, ndim: int, axis: int) -> FourierGrid:
         if a.ndim < ndim - axis:  # the batch of the grid does not reach the summed axis
             return a
         if a.shape[axis - ndim] != 1:
-            raise ValueError("All the summed variables must share the same grid")
+            raise GridError("All the summed variables must share the same grid")
         return np.squeeze(a, axis=axis - ndim)
 
     return FourierGrid(drop(grid.x0), drop(grid.dx), grid.n)
