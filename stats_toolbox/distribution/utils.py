@@ -1,3 +1,6 @@
+"""Helpers to implement distributions, shared by stats_toolbox.distribution and stats_toolbox.transforms: support
+restriction, attribute and domain checks, read-only arrays."""
+
 from functools import wraps
 
 import numpy as np

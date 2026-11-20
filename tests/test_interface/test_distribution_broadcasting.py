@@ -23,12 +23,12 @@ from stats_toolbox.distribution import (
     Normal,
     as_grid_points,
 )
-from stats_toolbox.distribution.transforms import (
+from stats_toolbox.errors import BroadcastError
+from stats_toolbox.transforms import (
     Bounds,
     CensoredDistribution,
     TruncatedDistribution,
 )
-from stats_toolbox.errors import BroadcastError
 
 # Output shape
 

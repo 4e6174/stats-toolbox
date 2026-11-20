@@ -1,12 +1,14 @@
-from stats_toolbox.distribution.transforms.affine import (
+"""Distributions built from existing ones, exactly: affine transformation, truncation, censoring and mixture."""
+
+from stats_toolbox.transforms.affine import (
     AffineTransformationDistribution,
 )
-from stats_toolbox.distribution.transforms.bounds import (
+from stats_toolbox.transforms.bounds import (
     Bounds,
     CensoredDistribution,
     TruncatedDistribution,
 )
-from stats_toolbox.distribution.transforms.mixture import MixtureDistribution
+from stats_toolbox.transforms.mixture import MixtureDistribution
 
 __all__: list[str] = [
     "AffineTransformationDistribution",

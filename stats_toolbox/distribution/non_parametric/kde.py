@@ -4,6 +4,10 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.special import erf
 
+from stats_toolbox._numpy_engine.checks import (
+    check_shapes,
+    check_sufficient_size,
+)
 from stats_toolbox.distribution.core import Distribution, as_rng
 from stats_toolbox.distribution.utils import (
     check_finite,
@@ -11,10 +15,6 @@ from stats_toolbox.distribution.utils import (
     read_only_array,
 )
 from stats_toolbox.errors import UnsupportedOperationError
-from stats_toolbox.numpy_engine.checks import (
-    check_shapes,
-    check_sufficient_size,
-)
 from stats_toolbox.typing import (
     BroadcastableFloat,
     CharacteristicValue,

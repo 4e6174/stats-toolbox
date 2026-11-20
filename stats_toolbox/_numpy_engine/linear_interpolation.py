@@ -1,7 +1,7 @@
 """Piecewise linear interpolation on grids.
 
 Convention of the numpy engine, different from the broadcasting rule of the distributions: axis 0 is the axis
-of the grid points, and the following axes (m1,...,mN) are batch axes. See stats_toolbox.numpy_engine.grid_search.
+of the grid points, and the following axes (m1,...,mN) are batch axes. See stats_toolbox._numpy_engine.grid_search.
 """
 
 from typing import Literal
@@ -9,13 +9,13 @@ from typing import Literal
 import numpy as np
 from numpy.typing import NDArray
 
-from stats_toolbox.numpy_engine.checks import (
+from stats_toolbox._numpy_engine.checks import (
     check_no_nan,
     check_shapes,
     check_sorted_ascending,
     check_sufficient_size,
 )
-from stats_toolbox.numpy_engine.grid_search import (
+from stats_toolbox._numpy_engine.grid_search import (
     IndexSearchResults,
     check_values_match_grid,
     multi_dim_index_search,

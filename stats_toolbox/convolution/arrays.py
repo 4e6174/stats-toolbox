@@ -1,16 +1,39 @@
-"""Convolution of independent variables, from densities or characteristic functions sampled on a grid.
+"""Convolution of independent variables on arrays: densities and characteristic functions sampled on a grid.
 
-Convention of the numpy engine, different from the broadcasting rule of the distributions: axis 0 is the axis
-of the grid points, and the following axes (m1,...,mN) are batch axes. To feed these functions from a
-distribution, evaluate it on a grid with len(dist.shape) unit axes on the right, with as_grid_points from
-stats_toolbox.distribution: dist.cf(as_grid_points(grid.t, dist)).
+Advanced API: prefer stats_toolbox.convolution.convolve, which takes distributions and returns a distribution.
+These functions are for values that do not come from a distribution, or to control each step of the computation.
+
+The Fourier transform of a density is its characteristic function, so fourier_transform turns densities into
+characteristic functions, and inverse_fourier_transform turns them back into densities: take the real part of its
+complex output.
+
+Convention, different from the broadcasting rule of the distributions: axis 0 is the axis of the grid points, and
+the following axes (m1,...,mN) are batch axes, aligned on the right with the batch of the grid. To feed these
+functions from a distribution, evaluate it on the grid with len(dist.shape) unit axes on the right, with
+as_grid_points from stats_toolbox.distribution: dist.cf(as_grid_points(grid.t, dist)) has shape (n, *dist.shape).
+
+Choice of the grid: its width n * dx must cover the support of the densities and of their sum, otherwise the mass
+wraps around from one edge to the other, and its step dx must be small enough for the characteristic functions to
+vanish at pi / dx.
 """
 
 import numpy as np
 from numpy.typing import NDArray
 
+from stats_toolbox._numpy_engine.fourier import (
+    FourierGrid,
+    fourier_transform,
+    inverse_fourier_transform,
+)
 from stats_toolbox.errors import GridError, InvalidArgumentError, ShapeError
-from stats_toolbox.numpy_engine.fourier import FourierGrid, cf_to_pdf, pdf_to_cf
+
+__all__: list[str] = [
+    "FourierGrid",
+    "convolve_cf_values",
+    "convolve_pdf_values",
+    "fourier_transform",
+    "inverse_fourier_transform",
+]
 
 
 def _check_batch_axis(ndim: int, axis: int) -> int:
@@ -43,6 +66,9 @@ def _grid_without_axis(grid: FourierGrid, ndim: int, axis: int) -> FourierGrid:
 def convolve_cf_values(cf_values: NDArray, axis: int = -1) -> NDArray:
     """Characteristic function of a sum of independent variables, product of their characteristic functions.
 
+    Math:
+        phi_{X+Y}(t) = phi_X(t) * phi_Y(t)
+
     Args:
         cf_values (NDArray): Characteristic functions of the variables on a common frequency grid. Shape (n, ...),
             axis 0 being the grid axis.
@@ -61,8 +87,11 @@ def convolve_pdf_values(
 ) -> NDArray:
     """Density of a sum of independent variables, from their densities on a common grid.
 
-    The grid must cover both the densities and the support of the sum: see FourierGrid for its choice.
+    The grid must cover both the densities and the support of the sum: see the module docstring for its choice.
     The result is not clipped and can be slightly negative.
+
+    Math:
+        f_{X+Y} = f_X * f_Y, computed as the inverse transform of phi_X * phi_Y
 
     Args:
         pdf_values (NDArray): Densities of the variables on grid.x. Shape (n, ...), axis 0 being the grid axis.
@@ -75,6 +104,9 @@ def convolve_pdf_values(
     """
     pdf_values = np.asarray(pdf_values)
     axis = _check_batch_axis(pdf_values.ndim, axis)
-    cf_values = pdf_to_cf(pdf_values, grid)
+    cf_values = fourier_transform(pdf_values, grid)
     summed = convolve_cf_values(cf_values, axis=axis)
-    return cf_to_pdf(summed, _grid_without_axis(grid, pdf_values.ndim, axis))
+    # The density is real: drop the imaginary part, rounding noise of the FFT
+    return inverse_fourier_transform(
+        summed, _grid_without_axis(grid, pdf_values.ndim, axis)
+    ).real

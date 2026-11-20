@@ -3,13 +3,13 @@ from typing import Literal
 import numpy as np
 from numpy.typing import NDArray
 
+from stats_toolbox._numpy_engine.checks import (
+    check_shapes,
+)
+from stats_toolbox._numpy_engine.linear_interpolation import LinearInterpolator
 from stats_toolbox.distribution.core import Distribution
 from stats_toolbox.distribution.utils import check_attr_set
 from stats_toolbox.errors import InvalidArgumentError
-from stats_toolbox.numpy_engine.checks import (
-    check_shapes,
-)
-from stats_toolbox.numpy_engine.linear_interpolation import LinearInterpolator
 from stats_toolbox.typing import (
     BroadcastableFloat,
     CharacteristicValue,
@@ -27,6 +27,9 @@ class LinearApproxDistribution(Distribution):
     Created empty, its methods and properties are then set with set_method and set_property. Using one that
     is not set raises UnsupportedOperationError. Outside their grid, pdf and cf are 0, cdf and icdf are
     extrapolated.
+
+    It is also the result of stats_toolbox.convolution.convolve, which sets pdf, cdf and cf, and mean and var when
+    all its inputs provide them, but not icdf: sample is then not available either.
 
     Math:
         f(x) = y_k + (y_{k+1} - y_k) * (x - x_k) / (x_{k+1} - x_k) for x_k <= x <= x_{k+1}, with (x_k, y_k)
