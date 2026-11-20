@@ -155,6 +155,22 @@ trunc.shape  # (3,)
 
 The three elements are **independent copies** of the baseline, each truncated by its own bounds. The same rule applies to a baseline with a shape: with a baseline of shape `(3,)` and bounds of shape `(2, 3)`, you get a distribution of shape `(2, 3)`, where element `[i, j]` uses baseline `j` and bounds `[i, j]`.
 
+### Sums of independent distributions
+
+`convolve` from `stats_toolbox.convolution` follows the same rule: the shapes of the distributions broadcast together, and element `[i]` of the result is the sum of the elements `[i]` of the inputs. The result is a `LinearApproxDistribution` of the broadcast shape:
+
+```python
+from stats_toolbox.convolution import FourierGrid, convolve
+from stats_toolbox.distribution import Exponential
+
+grid = FourierGrid(x0=-10.0, dx=0.05, n=1024)
+convolve(
+    [Normal(mean=[0.0, 1.0, 2.0], std=1.0), Exponential(mean=1.0)], grid
+).shape  # (3,)
+```
+
+See [convolution.md](convolution.md) for the choice of the grid.
+
 ## 6. Good practices
 
 1. **Print `dist.shape` first.** Most shape errors come from a wrong assumption about it. In a notebook, check it before the first evaluation.
