@@ -6,8 +6,10 @@ from numpy.typing import NDArray
 
 from stats_toolbox._numpy_engine.checks import broadcast_with_shape, check_shapes
 from stats_toolbox.distribution.core import Distribution
+from stats_toolbox.distribution.non_parametric import LinearApproxDistribution
 from stats_toolbox.distribution.utils import read_only_array
 from stats_toolbox.errors import InvalidArgumentError, UnsupportedOperationError
+from stats_toolbox.logger import logger
 from stats_toolbox.typing import (
     BroadcastableFloat,
     CharacteristicValue,
@@ -117,6 +119,11 @@ class TruncatedDistribution(BoundedDistribution):
 
     def __init__(self, distribution: Distribution, bounds: Bounds):
         super().__init__(distribution, bounds)
+        if isinstance(distribution, LinearApproxDistribution):
+            logger.warning(
+                "TruncatedDistribution built on a LinearApproxDistribution: methods set on the baseline after "
+                "construction modify it in place but are not taken into account in the truncation computations"
+            )
         if not np.all(self.mass > 0):
             raise InvalidArgumentError(
                 "Baseline distribution has no probability mass within the bounds"

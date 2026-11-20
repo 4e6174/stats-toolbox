@@ -23,7 +23,11 @@ from stats_toolbox.errors import (
     InvalidArgumentError,
     UnsupportedOperationError,
 )
+from stats_toolbox.logger import logger
 from stats_toolbox.typing import Shape
+
+# Minimal mass of each input distribution on the grid, below which convolve logs a warning
+MIN_GRID_MASS = 0.999
 
 
 def convolve(
@@ -38,7 +42,8 @@ def convolve(
     when all the inputs provide them. Its icdf is not available.
 
     The grid must cover the support of the sum, otherwise the mass wraps around from one edge to the other, and its
-    step must be small enough for the characteristic functions to vanish at pi / grid.dx.
+    step must be small enough for the characteristic functions to vanish at pi / grid.dx. A warning is logged when
+    the mass of an input distribution on the grid, computed from its cdf, is below MIN_GRID_MASS.
 
     Math:
         f_{X+Y} = f_X * f_Y and phi_{X+Y} = phi_X * phi_Y, the pdf being computed by Fourier inversion.
@@ -66,6 +71,7 @@ def convolve(
         [f"distribution {i} ({type(dist).__name__})" for i, dist in enumerate(dists)],
     )
     check_shapes(grid.batch_shape, shape, mode="broadcast_to")
+    _warn_low_grid_mass(dists, grid, shape)
 
     if via == "cf":
         cf_values = _evaluate_on_grid(dists, "cf", grid.t, shape)
@@ -115,7 +121,7 @@ def _grid_for_shape(a: NDArray, shape: Shape) -> NDArray:
 
 def _evaluate_on_grid(
     dists: tuple[Distribution, ...],
-    method: Literal["cf", "pdf"],
+    method: Literal["cf", "pdf", "cdf"],
     points: NDArray,
     shape: Shape,
 ) -> NDArray:
@@ -135,6 +141,27 @@ def _evaluate_on_grid(
             raise UnsupportedOperationError.of(method, dist, hint) from error
         values.append(np.broadcast_to(evaluated, (n, *shape)))
     return np.stack(values, axis=1)
+
+
+def _warn_low_grid_mass(
+    dists: tuple[Distribution, ...], grid: FourierGrid, shape: Shape
+) -> None:
+    """Log a warning for each distribution whose mass between the edges of the grid is below MIN_GRID_MASS.
+
+    Distributions without cdf are not checked.
+    """
+    edges = grid.x[[0, -1]]
+    for i, dist in enumerate(dists):
+        try:
+            cdf_values = _evaluate_on_grid((dist,), "cdf", edges, shape)[:, 0]
+        except UnsupportedOperationError:
+            continue
+        min_mass = np.min(cdf_values[1] - cdf_values[0])
+        if min_mass < MIN_GRID_MASS:
+            logger.warning(
+                f"Distribution {i} ({type(dist).__name__}) has a mass of {min_mass:.3g} on the convolution grid, "
+                f"below {MIN_GRID_MASS}: consider expanding the grid to cover its support"
+            )
 
 
 def _set_moments(
