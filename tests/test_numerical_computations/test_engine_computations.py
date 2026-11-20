@@ -1,23 +1,25 @@
 """
-Values computed by the numpy engine: search results, interpolation, NaN propagation, Fourier transforms
-and convolution.
+Values computed by the internal numpy engine: search results, interpolation, NaN propagation, Fourier transforms
+and integration.
 """
 
 import numpy as np
 import pytest
 
-from stats_toolbox.numpy_engine import (
+from stats_toolbox._numpy_engine.fourier import (
     FourierGrid,
-    LinearInterpolator,
-    cf_to_pdf,
-    convolve_cf_values,
-    convolve_pdf_values,
-    pdf_to_cf,
+    fourier_transform,
+    inverse_fourier_transform,
 )
-from stats_toolbox.numpy_engine.grid_search import (
+from stats_toolbox._numpy_engine.grid_search import (
     count_lower_grid_points,
     multi_dim_index_search,
 )
+from stats_toolbox._numpy_engine.integration import (
+    cumulative_trapezoid,
+    normalize_integral,
+)
+from stats_toolbox._numpy_engine.linear_interpolation import LinearInterpolator
 
 GRID_1D = np.linspace(0.0, 10.0, 11)  # (11,)
 GRID_3 = np.stack([GRID_1D, 2 * GRID_1D, GRID_1D + 1], axis=1)  # (11, 3)
@@ -127,7 +129,7 @@ def test_interpolator_propagates_nan(x_grid, n_values, outside):
     assert np.isnan(res).sum() == 1
 
 
-# Fourier transforms and convolution, checked on normal distributions. The grid [-20, 20) with step 0.1 covers
+# Fourier transforms, checked on normal distributions. The grid [-20, 20) with step 0.1 covers
 # the mass and makes the cf vanish at the Nyquist frequency: the errors are at machine precision.
 
 MEANS = np.array([-1.0, 0.0, 2.0])
@@ -153,49 +155,51 @@ def _on_batch(a, grid):
 
 @pytest.mark.parametrize("grid", GRIDS, ids=["shared", "per_element"])
 def test_fourier_on_normal_distributions(grid):
-    """cf_to_pdf and pdf_to_cf recover the density and the cf of normals, and are inverse of each other."""
+    """The transform of a normal density is its cf and the inverse transform of the cf is the density, the two
+    transforms being inverse of each other."""
     x, t = _on_batch(grid.x, grid), _on_batch(grid.t, grid)
     pdf, cf = _normal_pdf(x, MEANS, SCALES), _normal_cf(t, MEANS, SCALES)
-    np.testing.assert_allclose(cf_to_pdf(cf, grid), pdf, atol=1e-10)
-    np.testing.assert_allclose(pdf_to_cf(pdf, grid), cf, atol=1e-10)
-    np.testing.assert_allclose(cf_to_pdf(pdf_to_cf(pdf, grid), grid), pdf, atol=1e-12)
-
-
-def test_convolve_cf_values_is_the_product():
-    """The cf of a sum is the product of the cf along the chosen axis, here the one of the normal of summed
-    means and variances."""
-    cf = _normal_cf(GRIDS[0].t[:, None], MEANS, SCALES)
-    expected = _normal_cf(GRIDS[0].t, MEANS.sum(), np.sqrt((SCALES**2).sum()))
-    np.testing.assert_allclose(convolve_cf_values(cf), expected, atol=1e-12)
+    np.testing.assert_allclose(inverse_fourier_transform(cf, grid), pdf, atol=1e-10)
+    np.testing.assert_allclose(fourier_transform(pdf, grid), cf, atol=1e-10)
     np.testing.assert_allclose(
-        convolve_cf_values(cf[:, None, :2], axis=2), cf[:, None, 0] * cf[:, None, 1]
+        inverse_fourier_transform(fourier_transform(pdf, grid), grid), pdf, atol=1e-12
     )
 
 
-def test_convolve_pdf_values_of_normals():
-    """The convolution of normal densities is the normal density of summed means and variances."""
-    grid = GRIDS[0]
-    pdf = _normal_pdf(grid.x[:, None], MEANS, SCALES)
-    expected = _normal_pdf(grid.x, MEANS.sum(), np.sqrt((SCALES**2).sum()))
-    np.testing.assert_allclose(convolve_pdf_values(pdf, grid), expected, atol=1e-10)
-
-
-def test_convolve_pdf_values_per_element_grid():
-    """With a grid per element, each element sums its own normals on its own grid. The batch of the grid is aligned
-    on the right, so the variables axis must be on its left: values (n, 2, 3)."""
-    grid = FourierGrid(np.array([-20.0, -18.0, -16.0]), 0.1, 400)  # covers the sums
-    means = np.array([[0.0, 2.0, -1.0], [1.0, 3.0, 4.0]])
-    pdf = _normal_pdf(grid.x[:, None, :], means, 1.0)
-    expected = _normal_pdf(grid.x, means.sum(axis=0), np.sqrt(2.0))
+def test_fourier_on_complex_function():
+    """A gaussian modulated by e^{iwx} is complex: its transform is the gaussian transform shifted by w, and the
+    inverse transform recovers the function with its imaginary part."""
+    grid, w = GRIDS[0], 3.0
+    f = _normal_pdf(grid.x, 0.0, 1.0) * np.exp(1j * w * grid.x)
     np.testing.assert_allclose(
-        convolve_pdf_values(pdf, grid, axis=1), expected, atol=1e-10
+        fourier_transform(f, grid), _normal_cf(grid.t + w, 0.0, 1.0), atol=1e-10
+    )
+    np.testing.assert_allclose(
+        inverse_fourier_transform(fourier_transform(f, grid), grid), f, atol=1e-12
     )
 
 
-def test_convolve_pdf_values_per_element_grid_with_trailing_variables():
-    """Values (n, 3, 2) summed on the last axis take a grid of batch (3, 1): the summed axis has size 1 in the grid."""
-    grid = FourierGrid(np.array([[-20.0], [-18.0], [-16.0]]), 0.1, 400)  # (400, 3, 1)
-    means = np.array([[0.0, 1.0], [2.0, 3.0], [-1.0, 4.0]])
-    pdf = _normal_pdf(grid.x, means, 1.0)  # (400, 3, 2)
-    expected = _normal_pdf(grid.x[:, :, 0], means.sum(axis=1), np.sqrt(2.0))
-    np.testing.assert_allclose(convolve_pdf_values(pdf, grid), expected, atol=1e-10)
+# Integration
+
+
+@pytest.mark.parametrize("x_grid", [GRID_1D, GRID_3], ids=["shared", "per_element"])
+def test_cumulative_trapezoid_is_exact_on_affine_functions(x_grid):
+    """The integral of y = 2 x + offset from the first grid point is x^2 + offset * x, minus its value at the start."""
+    x = np.broadcast_to(
+        x_grid.reshape(x_grid.shape + (1,) * (2 - x_grid.ndim)), GRID_3.shape
+    )
+    primitive = x**2 + OFFSETS * x
+    np.testing.assert_allclose(
+        cumulative_trapezoid(2 * x + OFFSETS, x_grid), primitive - primitive[0]
+    )
+
+
+@pytest.mark.parametrize("x_grid", [GRID_1D, GRID_3], ids=["shared", "per_element"])
+def test_normalize_integral(x_grid):
+    """Normalization divides each element by a single factor, so that its integral is 1."""
+    y = _values((11, 3))
+    normalized = normalize_integral(y, x_grid)
+    np.testing.assert_allclose(cumulative_trapezoid(normalized, x_grid)[-1], 1.0)
+    # One factor per element, the same at every grid point
+    factors = normalized / y
+    np.testing.assert_allclose(factors, np.broadcast_to(factors[0], y.shape))

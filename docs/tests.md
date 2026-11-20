@@ -1,6 +1,6 @@
 # Tests: organization and guide for additions
 
-This note describes how the tests of `stats_toolbox` are organized, and what to write when adding a distribution, a property or an engine function.
+This note describes how the tests of `stats_toolbox` are organized, and what to write when adding a distribution, a property, an engine function or a convolution function.
 
 The goal of the tests is to stay light: each new addition should be covered in a few lines, by reusing the shared catalog of distributions, rather than by an exhaustive list of every property.
 
@@ -16,8 +16,8 @@ Each folder answers one question:
 
 | Folder | Question | Content |
 |---|---|---|
-| `test_interface/` | Do the objects respect their interface: shapes, types, errors, inputs accepted? | `test_distribution_broadcasting.py`: broadcasting rule of the distributions (see [broadcasting.md](broadcasting.md)), bounds enlarging the shape. `test_distribution_interface.py`: output types, parameters and setters, mean and var, sampling, handling of the input. `test_numpy_engine_interface.py`: shapes accepted and refused by the numpy engine, shape checks |
-| `test_numerical_computations/` | Are the values right, against a reference? | Values of the numpy engine (search, interpolation, Fourier, convolution), accuracy of LinearApprox against the Normal it discretizes |
+| `test_interface/` | Do the objects respect their interface: shapes, types, errors, inputs accepted? | `test_distribution_broadcasting.py`: broadcasting rule of the distributions (see [broadcasting.md](broadcasting.md)), bounds enlarging the shape. `test_distribution_interface.py`: output types, parameters and setters, mean and var, sampling, handling of the input. `test_engine_interface.py`: shapes accepted and refused by the internal numpy engine, shape checks. `test_convolution_interface.py`: shape of the result of `convolve`, per-element grids, errors. `test_convolution_arrays_interface.py`: exports of `convolution.arrays`, summed axis, alignment of the grid batch |
+| `test_numerical_computations/` | Are the values right, against a reference? | Values of the internal numpy engine (search, interpolation, Fourier, integration), of `convolve` and `convolution.arrays` against sums known in closed form, accuracy of LinearApprox against the Normal it discretizes |
 | `test_math/` | Are the methods consistent with each other, and does each distribution satisfy its defining identities? | `test_distribution_global_consistency.py`: global consistency, properties shared by all distributions, one class per method. `test_distribution_specific_properties.py`: one or two identities per distribution |
 | `test_docs.py` | Does the documentation run? | Runs the `python` blocks of `README.md` and `docs/*.md`, in order, in one namespace per file. A block opened with `` ```python notest `` is skipped |
 
@@ -71,10 +71,19 @@ The decorator stays on each method: pytest refuses to parametrize `built` both o
 
 Add it only if it holds for every distribution providing these methods. If its tolerance must depend on the case, add a field to `Precision` with the current value as default.
 
-## 5. Adding a function to the numpy engine
+## 5. Adding a function to the engine or to convolution
 
-- Values: `test_numerical_computations/test_numpy_engine_computations.py`, on inputs whose result is known exactly (affine functions, normal distributions).
-- Shapes and errors: `test_interface/test_numpy_engine_interface.py`.
+| Module | Values | Shapes and errors |
+|---|---|---|
+| `stats_toolbox._numpy_engine` | `test_numerical_computations/test_engine_computations.py` | `test_interface/test_engine_interface.py` |
+| `stats_toolbox.convolution.arrays` | `test_numerical_computations/test_convolution_arrays_computations.py` | `test_interface/test_convolution_arrays_interface.py` |
+| `stats_toolbox.convolution` | `test_numerical_computations/test_convolution_computations.py` | `test_interface/test_convolution_interface.py` |
+
+Test the values on inputs whose result is known exactly: affine functions, normal distributions, sums of normals or of gammas of same scale. Compare the results of `convolve` at the grid points, where they do not depend on the linear interpolation of the result.
+
+The engine is internal: its tests import its modules directly. The tests of `convolution` import the public paths.
+
+`convolve` returns a `LinearApproxDistribution`, whose interface and consistency are tested through the catalog: its results are not added to it. Their values are compared to closed forms instead, which also checks that pdf, cdf, cf and moments are consistent with each other.
 
 ## 6. Conventions
 

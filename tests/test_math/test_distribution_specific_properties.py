@@ -15,7 +15,7 @@ from stats_toolbox.distribution import (
     Normal,
     Uniform,
 )
-from stats_toolbox.distribution.transforms import (
+from stats_toolbox.transforms import (
     AffineTransformationDistribution,
     Bounds,
     CensoredDistribution,

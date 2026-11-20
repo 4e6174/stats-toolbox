@@ -1,5 +1,5 @@
 """
-Interface of the numpy engine: accepted and refused shapes, and shape checks.
+Interface of the internal numpy engine: accepted and refused shapes, and shape checks.
 
 The axis of the points is never guessed: a 1D grid accepts values of any shape, a grid (n_grid, m1, ..., mN)
 requires values of shape exactly (n_values, m1, ..., mN).
@@ -8,26 +8,23 @@ requires values of shape exactly (n_values, m1, ..., mN).
 import numpy as np
 import pytest
 
-from stats_toolbox.errors import (
-    BroadcastError,
-    GridError,
-    InvalidArgumentError,
-    ShapeError,
-)
-from stats_toolbox.numpy_engine import (
+from stats_toolbox._numpy_engine.checks import broadcast_with_shape
+from stats_toolbox._numpy_engine.fourier import (
     FourierGrid,
-    LinearInterpolator,
-    cf_to_pdf,
-    convolve_cf_values,
-    convolve_pdf_values,
-    pdf_to_cf,
+    fourier_transform,
+    inverse_fourier_transform,
 )
-from stats_toolbox.numpy_engine.checks import broadcast_with_shape
-from stats_toolbox.numpy_engine.grid_search import (
+from stats_toolbox._numpy_engine.grid_search import (
     count_lower_grid_points,
     multi_dim_index_search,
     multi_dim_value_search,
 )
+from stats_toolbox._numpy_engine.integration import (
+    cumulative_trapezoid,
+    normalize_integral,
+)
+from stats_toolbox._numpy_engine.linear_interpolation import LinearInterpolator
+from stats_toolbox.errors import BroadcastError, GridError, ShapeError
 
 GRID_1D = np.linspace(0.0, 10.0, 11)  # (11,)
 GRID_3 = np.stack([GRID_1D, 2 * GRID_1D, GRID_1D + 1], axis=1)  # (11, 3)
@@ -123,7 +120,7 @@ def test_fourier_grid_refuses_invalid_parameters():
             FourierGrid(x0, dx, n)
 
 
-@pytest.mark.parametrize("transform", [cf_to_pdf, pdf_to_cf])
+@pytest.mark.parametrize("transform", [fourier_transform, inverse_fourier_transform])
 def test_fourier_shapes(transform):
     """Axis 0 is the grid axis. The batch of the values broadcasts against the one of the grid."""
     for batch in [(), (3,), (2, 3)]:  # shared grid: any batch is kept
@@ -132,7 +129,7 @@ def test_fourier_shapes(transform):
         assert transform(_values((N,) + batch), GRID_BATCH).shape == (N,) + expected
 
 
-@pytest.mark.parametrize("transform", [cf_to_pdf, pdf_to_cf])
+@pytest.mark.parametrize("transform", [fourier_transform, inverse_fourier_transform])
 def test_fourier_refuses_wrong_shapes(transform):
     """The grid axis is never guessed, and the batch must be compatible with the one of the grid."""
     for shape in [(), (N + 1,), (N + 1, 3)]:
@@ -143,35 +140,35 @@ def test_fourier_refuses_wrong_shapes(transform):
             transform(_values((N,) + batch), GRID_BATCH)
 
 
-# Convolution
+@pytest.mark.parametrize("transform", [fourier_transform, inverse_fourier_transform])
+def test_fourier_outputs_are_complex(transform):
+    """Both transforms return complex values, even for real inputs: the engine does not assume real functions."""
+    assert np.iscomplexobj(transform(_values((N, 3)), GRID))
 
 
-@pytest.mark.parametrize("axis, expected", [(-1, (N, 2)), (1, (N, 4))])
-def test_convolve_removes_the_summed_axis(axis, expected):
-    """The summed batch axis is removed, the grid axis and the other batch axes are kept."""
-    values = _values((N, 2, 4))
-    assert convolve_cf_values(values, axis=axis).shape == expected
-    assert convolve_pdf_values(values, GRID, axis=axis).shape == expected
+# Integration
 
 
 @pytest.mark.parametrize(
-    "axis, error", [(0, InvalidArgumentError), (3, ShapeError), (-4, ShapeError)]
+    "x_grid, y_shape",
+    [(GRID_1D, (11,)), (GRID_1D, (11, 3)), (GRID_1D, (11, 2, 3)), (GRID_3, (11, 3))],
+    ids=["1d", "shared", "shared_2d", "per_element"],
 )
-def test_convolve_refuses_grid_axis_and_out_of_bounds(axis, error):
-    """Axis 0 is the grid axis and cannot be summed, and an axis out of bounds raises."""
-    with pytest.raises(error):
-        convolve_cf_values(_values((N, 2, 4)), axis=axis)
-    with pytest.raises(error):
-        convolve_pdf_values(_values((N, 2, 4)), GRID, axis=axis)
+def test_integration_keeps_the_shape_of_y(x_grid, y_shape):
+    """The integrals have the shape of y, with a shared grid (n,) or a grid of the shape of y."""
+    y = _values(y_shape)
+    assert cumulative_trapezoid(y, x_grid).shape == y_shape
+    assert normalize_integral(y, x_grid).shape == y_shape
 
 
-def test_convolve_pdf_values_grid_batch_is_aligned_on_the_values():
-    """The grid batch is aligned on the values, summed axis included: (3, 1) is accepted for (n, 3, 4) summed on
-    the last axis, but the grid cannot differ from one summed variable to another."""
-    grid = FourierGrid(np.array([[-4.0], [-3.0], [-2.0]]), 0.5, N)
-    assert convolve_pdf_values(_values((N, 3, 4)), grid).shape == (N, 3)
+def test_normalize_integral_refuses_non_positive_integrals():
+    """An element with a zero or negative integral raises a GridError."""
+    y = np.ones((11, 3))
+    y[:, 1] = 0.0
     with pytest.raises(GridError):
-        convolve_pdf_values(_values((N, 3, 4)), FourierGrid(np.zeros((3, 4)), 0.5, N))
+        normalize_integral(y, GRID_1D)
+    with pytest.raises(GridError):
+        normalize_integral(-np.ones(11), GRID_1D)
 
 
 # Broadcast check
