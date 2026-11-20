@@ -6,13 +6,15 @@ and convolution.
 import numpy as np
 import pytest
 
-from stats_toolbox.numpy_engine.convolution import (
+from stats_toolbox.numpy_engine import (
+    FourierGrid,
+    LinearInterpolator,
+    cf_to_pdf,
     convolve_cf_values,
     convolve_pdf_values,
+    pdf_to_cf,
 )
-from stats_toolbox.numpy_engine.fourier import FourierGrid, cf_to_pdf, pdf_to_cf
-from stats_toolbox.numpy_engine.linear_interpolation import LinearInterpolator
-from stats_toolbox.numpy_engine.utils import (
+from stats_toolbox.numpy_engine.grid_search import (
     count_lower_grid_points,
     multi_dim_index_search,
 )

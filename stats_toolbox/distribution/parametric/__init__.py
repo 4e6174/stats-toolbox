@@ -1,4 +1,4 @@
-from stats_toolbox.distribution.parametric.implem import (
+from stats_toolbox.distribution.parametric.laws import (
     Beta,
     Exponential,
     Gamma,

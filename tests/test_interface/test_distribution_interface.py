@@ -6,10 +6,13 @@ import numpy as np
 import pytest
 from conftest import Built, make_input
 
-from stats_toolbox.distribution import LinearApproxDistribution
-from stats_toolbox.distribution.core import Distribution
+from stats_toolbox.distribution import (
+    Distribution,
+    Exponential,
+    LinearApproxDistribution,
+    Normal,
+)
 from stats_toolbox.distribution.parametric.core import Parameters
-from stats_toolbox.distribution.parametric.implem import Exponential, Normal
 from stats_toolbox.errors import (
     InvalidArgumentError,
     ShapeError,

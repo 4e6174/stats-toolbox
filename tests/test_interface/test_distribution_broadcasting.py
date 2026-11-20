@@ -22,7 +22,7 @@ from stats_toolbox.distribution import (
     LinearApproxDistribution,
     Normal,
 )
-from stats_toolbox.distribution.special.bounds import (
+from stats_toolbox.distribution.transforms import (
     Bounds,
     CensoredDistribution,
     TruncatedDistribution,

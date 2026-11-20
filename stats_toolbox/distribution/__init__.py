@@ -1,4 +1,4 @@
-from stats_toolbox.distribution import special
+from stats_toolbox.distribution.core import Distribution
 from stats_toolbox.distribution.non_parametric import (
     KDEDistribution,
     LinearApproxDistribution,
@@ -11,8 +11,13 @@ from stats_toolbox.distribution.parametric import (
     Uniform,
 )
 
-__all__: list[str] = []
-
-__all__ += ["Beta", "Exponential", "Gamma", "Normal", "Uniform"]
-__all__ += ["KDEDistribution", "LinearApproxDistribution"]
-__all__ += ["special"]
+__all__: list[str] = [
+    "Beta",
+    "Distribution",
+    "Exponential",
+    "Gamma",
+    "KDEDistribution",
+    "LinearApproxDistribution",
+    "Normal",
+    "Uniform",
+]

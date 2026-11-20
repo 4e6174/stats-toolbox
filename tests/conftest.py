@@ -11,6 +11,7 @@ import pytest
 
 from stats_toolbox.distribution import (
     Beta,
+    Distribution,
     Exponential,
     Gamma,
     KDEDistribution,
@@ -18,14 +19,13 @@ from stats_toolbox.distribution import (
     Normal,
     Uniform,
 )
-from stats_toolbox.distribution.core import Distribution
-from stats_toolbox.distribution.special.affine import AffineTransformationDistribution
-from stats_toolbox.distribution.special.bounds import (
+from stats_toolbox.distribution.transforms import (
+    AffineTransformationDistribution,
     Bounds,
     CensoredDistribution,
+    MixtureDistribution,
     TruncatedDistribution,
 )
-from stats_toolbox.distribution.special.mixture import MixtureDistribution
 
 SHAPES = [(), (3,), (3, 4)]
 ALL_METHODS = ("pdf", "cdf", "icdf", "cf")
