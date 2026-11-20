@@ -9,7 +9,9 @@ If you only remember one thing: **distributions broadcast against your input exa
 A distribution has a **shape**, available as `dist.shape`. Every element of that shape is an independent distribution.
 
 ```python
-from stats_toolbox.parametric.implem import Normal
+import numpy as np
+
+from stats_toolbox.distribution import Normal
 
 Normal(mean=0.0, std=1.0).shape  # ()      one distribution
 Normal(mean=[0.0, 1.0, 2.0], std=1.0).shape  # (3,)    three distributions
@@ -28,12 +30,16 @@ This is the same convention as `scipy.stats`. It has no special cases:
 - The output always contains at least `dist.shape`, even when `x` is a scalar.
 - Axes of `x` on the left of `dist.shape` are kept in front of the output.
 - Axes of `x` facing an axis of `dist.shape` must have the same size, or size 1.
-- Incompatible shapes raise a `BroadcastError` (a subclass of `ValueError`, from `stats_toolbox.numpy_engine.checks`) that names both shapes.
+- Incompatible shapes raise a `BroadcastError` (from `stats_toolbox.errors`, a subclass of `ShapeError` and `ValueError`) that names both shapes.
 - The result is an `ndarray`, except for a scalar `x` on a distribution of shape `()`, which gives a numpy scalar.
 
 ## 3. Cheat sheet
 
-For `dist = Normal(mean=[0., 1., 2.], std=1.)`, of shape `(3,)`:
+For a distribution of shape `(3,)`:
+
+```python
+dist = Normal(mean=[0.0, 1.0, 2.0], std=1.0)
+```
 
 | `x.shape` | Output | Reading |
 |---|---|---|
@@ -90,10 +96,10 @@ Leading axes are free. With `x` of shape `(k, n, 1)` and `dist.shape == (3,)`, t
 
 ### Sample, then evaluate
 
-`dist.sample(n)` returns an array of shape `(n, *dist.shape)`. You can pass it directly to `pdf`, `cdf` or `icdf`.
+`dist.sample(n)` returns an array of shape `(n, *dist.shape)`. You can pass it directly to `pdf`, `cdf` or `icdf`. Pass `rng` (a seed or a `np.random.Generator`) for reproducible draws.
 
 ```python
-samples = dist.sample(1000)  # (1000, 3)
+samples = dist.sample(1000, rng=0)  # (1000, 3)
 dist.cdf(samples)  # (1000, 3)
 ```
 
@@ -102,8 +108,11 @@ dist.cdf(samples)  # (1000, 3)
 `FourierGrid.t` has shape `(n,)` for a shared grid. Add the distribution axes the same way as for any other grid:
 
 ```python
+from stats_toolbox.numpy_engine import FourierGrid, convolve_cf_values
+
 grid = FourierGrid(x0=-10.0, dx=0.1, n=256)
 cf_values = dist.cf(as_grid_points(grid.t, dist))  # (256, 3)
+convolve_cf_values(cf_values, axis=-1)  # (256,)
 ```
 
 The result follows the convention of the Fourier and convolution modules: axis 0 is the grid axis, and the following axes are batch axes. For example, `convolve_cf_values(cf_values, axis=-1)` gives the characteristic function of the sum of the 3 variables, with shape `(256,)`.
@@ -120,7 +129,9 @@ Normal(mean=[0.0, 1.0, 2.0], std=1.0).shape  # (3,)
 Normal(mean=np.zeros((3, 1)), std=np.ones((1, 4))).shape  # (3, 4)
 ```
 
-Parameters can be scalars, lists or arrays, and are converted to `float64`. `dist.mean` and `dist.var` always have the shape `dist.shape`; treat them as read-only (copy before modifying).
+Parameters can be scalars, lists or arrays, and are converted to `float64`. They are checked at construction: a non finite value, or a non positive value where the parameter must be positive (`std`, shape parameters...), raises an `InvalidArgumentError`. `dist.mean` and `dist.var` always have the shape `dist.shape`, and are read-only.
+
+Distributions are immutable: their parameters and attributes cannot be changed after construction. Build a new distribution instead. `LinearApproxDistribution` is the exception, and is filled through its `set_*` methods.
 
 ### Non-parametric distributions
 
@@ -136,6 +147,8 @@ Axis 0 of the grids and the samples is the axis of points. It is not part of `di
 Bounds broadcast with the baseline distribution, **and can enlarge it**. A scalar baseline can be conditioned by different bounds, which gives one distribution per bound:
 
 ```python
+from stats_toolbox.distribution.transforms import Bounds, TruncatedDistribution
+
 base = Normal(mean=0.0, std=1.0)  # shape ()
 trunc = TruncatedDistribution(base, Bounds(lower=[-1.0, -2.0, -3.0], upper=5.0))
 trunc.shape  # (3,)
@@ -153,7 +166,7 @@ The three elements are **independent copies** of the baseline, each truncated by
 6. **Use `np.broadcast_shapes` to plan.** `np.broadcast_shapes(x.shape, dist.shape)` gives the output shape before you compute anything.
 7. **Mind the memory.** The output has `prod(out)` elements. Evaluating `n` points on a distribution of shape `(1000, 1000)` produces `n * 10^6` values. For `KDEDistribution`, intermediate memory is further multiplied by `n_samples`, so split large grids into chunks.
 8. **Do not squeeze.** Keep size-1 axes until the end. Squeezing and re-adding axes is the main way to misalign them.
-9. **Do not modify `mean` and `var` in place**, and do not try to change the shape of an existing distribution. Build a new distribution instead.
+9. **Build a new distribution to change it.** Distributions are immutable, and `mean` and `var` are read-only: copy them before modifying.
 10. **Pass floats.** Integer inputs are converted, but passing `float64` avoids surprises and extra copies.
 
 ## 7. Troubleshooting
@@ -163,8 +176,9 @@ The three elements are **independent copies** of the baseline, each truncated by
 | `BroadcastError` naming the shape of `x` and the shape of the distribution | `x` of shape `(n,)` on a distribution of shape `(m,)` with `n != m`: add `x[:, None]` |
 | Output of shape `(m,)` instead of `(n, m)` | `n == m`, so `x` was read as one point per distribution |
 | Output with `dist.shape` for a scalar input | Expected: the output always contains `dist.shape` |
-| `ValueError` when changing a parameter | Parameters can change, the distribution shape cannot |
-| `NotImplementedError` on `sample` or `icdf` | The distribution has no inverse cdf (for example `KDEDistribution`, or a censored one built on it) |
+| `InvalidArgumentError` at construction | A parameter is outside its domain: non finite, or non positive where it must be positive |
+| `AttributeError` when assigning an attribute | Distributions are immutable: build a new one |
+| `UnsupportedOperationError` "`<op>` is not available for `<Class>`" | The distribution does not provide this operation, for example `icdf` of a `KDEDistribution` or `cf` of a `Beta` |
 
 ## 8. Out of scope
 

@@ -19,6 +19,7 @@ Each folder answers one question:
 | `test_interface/` | Do the objects respect their interface: shapes, types, errors, inputs accepted? | `test_distribution_broadcasting.py`: broadcasting rule of the distributions (see [broadcasting.md](broadcasting.md)), bounds enlarging the shape. `test_distribution_interface.py`: output types, parameters and setters, mean and var, sampling, handling of the input. `test_numpy_engine_interface.py`: shapes accepted and refused by the numpy engine, shape checks |
 | `test_numerical_computations/` | Are the values right, against a reference? | Values of the numpy engine (search, interpolation, Fourier, convolution), accuracy of LinearApprox against the Normal it discretizes |
 | `test_math/` | Are the methods consistent with each other, and does each distribution satisfy its defining identities? | `test_distribution_global_consistency.py`: global consistency, properties shared by all distributions, one class per method. `test_distribution_specific_properties.py`: one or two identities per distribution |
+| `test_docs.py` | Does the documentation run? | Runs the `python` blocks of `README.md` and `docs/*.md`, in order, in one namespace per file. A block opened with `` ```python notest `` is skipped |
 
 ## 2. The catalog of distributions
 
@@ -57,7 +58,7 @@ Two ways to use the catalog:
 
 Write one test in `test_distribution_global_consistency.py`, in the class of its section (`TestCdf`, `TestPdf`, `TestIcdf`, `TestSampling`, `TestCf`), decorated with `on_cases` on the methods it needs:
 
-```python
+```python notest
 class TestPdf:
     @on_cases("pdf", "cdf")
     def test_my_property(self, built):
@@ -79,7 +80,7 @@ Add it only if it holds for every distribution providing these methods. If its t
 
 - **Docstrings state the property** tested, in one sentence.
 - **Tolerances are justified.** A tolerance other than the default comes with a comment giving the source of the error and the value measured.
-- **Randomness is seeded.** Parameters are drawn with `np.random.default_rng(0)`. `Distribution.sample` draws from the global numpy generator: call `np.random.seed(0)` before it.
+- **Randomness is seeded.** Parameters are drawn with `np.random.default_rng(0)`, and samples with `dist.sample(n, rng=0)`.
 - **Statistical tests use 5 standard errors**, with the standard error written explicitly (for instance `5 * std / sqrt(n)` for a mean).
 - **No check of computed values in `test_interface/`.** Values are only compared there to check where they land: a batched element against the same element built on its own, a broadcast mean against its source. The accuracy of a value belongs to `test_numerical_computations/`.
 - **Shapes are tested once.** The tests of `test_math/` and `test_numerical_computations/` do not need to cross every shape of the input: the interface tests already cover them.
