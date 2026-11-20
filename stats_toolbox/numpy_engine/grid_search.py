@@ -25,9 +25,8 @@ from stats_toolbox.numpy_engine.checks import (
 
 
 def check_values_match_grid(values: NDArray, grid: NDArray) -> None:
-    """Check that values (n_values,m1,...,mN) match a grid (n_grid,g1,...,gN): same number of dimensions, and
-    secondary dimensions of the grid broadcastable to those of the values. Any shape matches a 1D grid.
-    This check is cheap and always performed."""
+    """Check that values match a grid: same number of dimensions, and grid batch broadcastable to the values
+    batch. Any shape matches a 1D grid."""
     if grid.ndim > 1:
         if values.ndim != grid.ndim:
             raise ShapeError(
@@ -38,7 +37,7 @@ def check_values_match_grid(values: NDArray, grid: NDArray) -> None:
 
 @dataclass
 class IndexSearchResults:
-    """Data class containing two arrays of same shape, used to structure the output of multi_dim_index_search."""
+    """Output of multi_dim_index_search: segment indexes, and mask of the values outside the grid."""
 
     # Index of the segments for each value
     indexes: NDArray[np.int64]
@@ -51,19 +50,7 @@ def count_lower_grid_points(
     values: NDArray[np.float64], grid: NDArray[np.float64]
 ) -> NDArray[np.int64]:
     """Count the grid points lower than or equal to each value, along the first dimension.
-    The search strategy depends on the shapes, to limit the computation cost and memory usage.
-
-    Counting the grid points equal to a value places a value on a grid point at the start of the following
-    segment, so that a linear interpolation returns the value of the grid exactly at its points.
-
-    Args:
-        values (NDArray[np.float64]): Values to compare to the grid. Any shape if the grid is 1D,
-            shape (n_values,m1,m2,...mN) otherwise
-        grid (NDArray[np.float64]): Reference grid, sorted along the first dimension. Shape (n_grid,m1,m2,...,mN) or (n_grid,)
-
-    Returns:
-        NDArray[np.int64]: Number of grid points lower than or equal to each value, in the same shape as values.
-    """
+    The output has the shape of values."""
 
     # 1D grid shared by all values: binary search
     if grid.ndim == 1:
@@ -95,32 +82,8 @@ def count_lower_grid_points(
 def multi_dim_index_search(
     values: NDArray[np.float64], grid: NDArray[np.float64], make_checks: bool = False
 ) -> IndexSearchResults:
-    """Identify the segments on which values are located in a given grid.
-    Used in multi-dimensional context: Process an array of values, and return an array of same shape with corresponding indexes
-    along the first dimension for each element of the values.
-
-    Example in 1D : the index search of [2.3,5.6] in [1,2,3,4,5,6] returns [1,4]
-
-    Example in 2D : the index search of [[2.3,4.5],[1.7,3.4]] in [[1,1],[2,2],[3,3],[4,4],[5,5]] returns [[1,3],[0,2]]
-
-    Opposite operation of multi_dim_value_search.
-
-    For values lower than the min or higher than the max, associate the corresponding extreme segment (index 0 or n-2).
-    NaN values are not outside: their index is meaningless, and they propagate through the interpolation.
-
-    If the grid is 1D (shape (n_grid,)), this same grid is used as reference for every element of the values:
-    there are no secondary dimensions to match, so the values can have any shape.
-
-    Args:
-        values (NDArray[np.float64]): Values to compare to the elements of the array. Any shape if the grid is 1D,
-            shape (n_values,m1,m2,...mN) otherwise
-        grid (NDArray[np.float64]): Reference grid to get indexes from. Shape (n_grid,m1,m2,...,mN) or (n_grid,)
-        make_checks (bool): Perform health checks for NaNs and sorting of the grid before operations.
-            The shape of the values is always checked.
-
-    Returns:
-        IndexSearchResults: Search results with the segments index and identification of the values out of bounds.
-    """
+    """Index of the grid segment containing each value, along the first dimension, in the shape of values.
+    Values outside the grid get the extreme segment, and are flagged in the result."""
 
     values = np.asarray(values)
     check_values_match_grid(values, grid)
@@ -143,28 +106,8 @@ def multi_dim_index_search(
 def multi_dim_value_search(
     indexes: NDArray[np.int64], grid: NDArray[np.float64], make_checks: bool = False
 ) -> NDArray[np.float64]:
-    """Identify the elements of a grid corresponding to indexes along the first dimension.
-    Used in multi-dimensional context : Process an array of indexes, and return an array of same shape with corresponding values
-    along the first dimension for each element of the indexes.
-
-    Example in 1D : the value search of [1,4] in [1,2,3,4,5,6] returns [2,5]
-
-    Example in 2D : the value search of [[1,3],[0,2]] in [[1,1],[2,2],[3,3],[4,4],[5,5]] returns [[2,4],[1,3]]
-
-    Opposite operation of multi_dim_index_search.
-
-    If the grid is 1D (shape (n_grid,)), this same grid is used as reference for every element of the indexes:
-    there are no secondary dimensions to match, so the indexes can have any shape.
-
-    Args:
-        indexes (NDArray[np.int64]): Indexes to get from the array. Any shape if the grid is 1D,
-            shape (n_indexes,m1,m2,...mN) otherwise
-        grid (NDArray[np.float64]): Reference grid to get values from. Shape (n_grid,m1,m2,...mN) or (n_grid,)
-        make_checks (bool): Check that the indexes are within the grid. The shape of the indexes is always checked.
-
-    Returns:
-        NDArray[np.float64]: Values for each index, in the same shape as indexes.
-    """
+    """Grid values at the given indexes along the first dimension, in the shape of indexes.
+    Inverse of multi_dim_index_search."""
 
     indexes = np.asarray(indexes)
     check_values_match_grid(indexes, grid)

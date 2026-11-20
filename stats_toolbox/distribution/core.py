@@ -19,53 +19,82 @@ from stats_toolbox.typing import (
 
 
 def as_rng(rng: RngLike) -> np.random.Generator:
-    """Generator from a Generator (returned as is), a seed, or None (fresh entropy).
-    A method passing rng to several draws converts it once and passes the Generator on, so that a seed is not
-    reused: the draws would be identical. A method forwarding rng to a single draw can pass it as is."""
+    """Convert rng to a Generator. Convert it once before several draws, so that a seed is not reused."""
     return np.random.default_rng(rng)
 
 
 class Distribution(ABC):
-    """Array of independent distributions, of shape `shape`.
+    """Probability distribution.
 
-    The public methods pdf, cdf, icdf and cf broadcast their argument with `shape` following numpy rules:
-    the output shape is np.broadcast_shapes(np.shape(x), shape). Subclasses implement the private methods
-    _pdf, _cdf, _icdf and _cf, which receive an argument already broadcast to the output shape.
+    An instance can hold an array of independent distributions of shape `shape`, against which the arguments
+    of the methods broadcast following numpy rules. An operation not available raises UnsupportedOperationError.
+
+    Subclasses implement shape, mean, var and the private methods _pdf, _cdf, _icdf and _cf.
     """
 
     @property
     @abstractmethod
-    def shape(self) -> Shape: ...
+    def shape(self) -> Shape:
+        """Shape of the array of distributions."""
 
     @property
     @abstractmethod
-    def mean(self) -> BroadcastableFloat: ...
+    def mean(self) -> BroadcastableFloat:
+        """Mean of the distribution."""
 
     @property
     @abstractmethod
-    def var(self) -> BroadcastableFloat: ...
+    def var(self) -> BroadcastableFloat:
+        """Variance of the distribution."""
 
     def pdf(self, x: Value) -> Density:
+        """Probability density function.
+
+        Args:
+            x (Value): Points.
+
+        Returns:
+            Density: Density at x.
+        """
         return self._evaluate(self._pdf, x)
 
     def cdf(self, x: Value) -> Probability:
+        """Cumulative distribution function P(X <= x).
+
+        Args:
+            x (Value): Points.
+
+        Returns:
+            Probability: Cdf at x.
+        """
         return self._evaluate(self._cdf, x)
 
     def icdf(self, x: Probability) -> Value:
+        """Inverse cumulative distribution function (quantile function).
+
+        Args:
+            x (Probability): Probabilities in [0, 1].
+
+        Returns:
+            Value: Quantiles of level x.
+        """
         return self._evaluate(self._icdf, x)
 
     def cf(self, t: Frequency) -> CharacteristicValue:
-        """Characteristic function E[exp(itX)]"""
+        """Characteristic function E[exp(itX)].
+
+        Args:
+            t (Frequency): Frequencies.
+
+        Returns:
+            CharacteristicValue: Complex values at t.
+        """
         return self._evaluate(self._cf, t)
 
     def _evaluate(
         self, method: Callable[[NDArray[np.float64]], NDArray], x: NDArray
     ) -> NDArray | np.generic:
-        """Broadcast x with the shape of the distribution, and apply a private method on it.
-
-        The method receives a read-only float64 array of the output shape. Its result is brought back
-        to the output shape if it is smaller.
-        """
+        """Broadcast x against the distribution shape, apply a private method on it and return a writable result."""
         x = np.asarray(x, dtype=np.float64)
         out = broadcast_with_shape((x.shape, self.shape), ("input", "distrib"))
         res = np.asarray(method(np.broadcast_to(x, out)))
@@ -76,23 +105,44 @@ class Distribution(ABC):
         return res[()]
 
     @abstractmethod
-    def _pdf(self, x: Value) -> Density: ...
+    def _pdf(self, x: Value) -> Density:
+        """Density at x, already broadcast to the output shape."""
 
     @abstractmethod
-    def _cdf(self, x: Value) -> Probability: ...
+    def _cdf(self, x: Value) -> Probability:
+        """Cdf at x, already broadcast to the output shape."""
 
     @abstractmethod
-    def _icdf(self, x: Probability) -> Value: ...
+    def _icdf(self, x: Probability) -> Value:
+        """Quantiles at x, already broadcast to the output shape."""
 
     @abstractmethod
     def _cf(self, t: Frequency) -> CharacteristicValue:
-        """Characteristic function, complex128 output"""
+        """Characteristic function at t, already broadcast to the output shape. Complex128 output."""
 
     def sample(self, n: int, rng: RngLike = None) -> Value:
+        """Draw independent samples.
+
+        Args:
+            n (int): Number of samples.
+            rng (RngLike): Generator, seed, or None for fresh entropy.
+
+        Returns:
+            Value: Samples, along a new first axis of size n.
+        """
         return self.sample_broadcast(n, self.shape, rng)
 
     def sample_broadcast(self, n: int, shape: Shape, rng: RngLike = None) -> Value:
-        # Independent samples in each coordinate of shape, self.shape broadcast to it. Shape (n, *shape)
+        """Draw independent samples on a shape larger than the distribution, each element getting its own draws.
+
+        Args:
+            n (int): Number of samples.
+            shape (Shape): Target shape, `shape` of the distribution being broadcastable to it.
+            rng (RngLike): Generator, seed, or None for fresh entropy.
+
+        Returns:
+            Value: Samples. Shape (n, *shape).
+        """
         check_shapes(self.shape, shape, mode="broadcast_to")
         u = as_rng(rng).uniform(size=(n, *shape))
         try:
@@ -104,7 +154,15 @@ class Distribution(ABC):
 
 
 def as_grid_points(x: Value, dist: Distribution) -> NDArray:
-    """View of x with len(dist.shape) unit axes on the right: each element of x is evaluated on every element of
-    dist, for example dist.cf(as_grid_points(grid.t, dist)) has shape (n_grid, *dist.shape)."""
+    """Reshape x so that each of its points is evaluated on every element of dist.
+
+    Args:
+        x (Value): Points, of any shape.
+        dist (Distribution): Distribution to evaluate.
+
+    Returns:
+        NDArray: View of x with len(dist.shape) unit axes on the right. For example,
+            dist.cf(as_grid_points(t, dist)) has shape (*t.shape, *dist.shape).
+    """
     x = np.asarray(x)
     return x.reshape(x.shape + (1,) * len(dist.shape))

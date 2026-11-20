@@ -15,16 +15,18 @@ from stats_toolbox.typing import BroadcastableFloat, Shape
 
 
 def _broadcast_params_shape(params: dict[str, NDArray]) -> Shape:
+    """Broadcast shape of the parameters, with an error naming them if incompatible."""
     return broadcast_with_shape(
         [param.shape for param in params.values()], list(params)
     )
 
 
 class Parameters:
-    """Parameters of a distribution, converted to float64 and broadcast together.
+    """Named parameters of a distribution, broadcast together and stored as read-only float64 arrays.
 
-    All the parameters must be finite, and those listed in positive strictly positive.
-    Immutable: the values are stored as read-only copies.
+    Args:
+        params_dict (dict[str, BroadcastableFloat]): Values of the parameters, by name. All must be finite.
+        positive (Sequence[str]): Names of the parameters that must be strictly positive.
     """
 
     _params: dict[str, NDArray[np.float64]]
@@ -47,21 +49,27 @@ class Parameters:
 
     @property
     def shape(self) -> Shape:
+        """Broadcast shape of the parameters."""
         return self._shape
 
     def get(self, name: str) -> NDArray[np.float64]:
+        """Value of a parameter."""
         return self._params[name]
 
 
 class ParametricDistribution(Distribution):
-    """
-    Distribution defined by parameters, whose shape is the broadcast shape of the parameters.
+    """Distribution defined by parameters.
+
+    Broadcastable, following the shape of the parameters.
+
+    Subclasses set `_params` in their constructor and implement `_mean` and `_var`.
     """
 
     _params: Parameters  # Set by the constructor of each subclass
 
     @property
     def params(self) -> Parameters:
+        """Parameters of the distribution."""
         return self._params
 
     @property
@@ -70,20 +78,20 @@ class ParametricDistribution(Distribution):
 
     @property
     def mean(self) -> BroadcastableFloat:
-        """Mean of each element. Shape self.shape, read-only: copy before modifying"""
+        # Read-only view: copy before modifying
         return np.broadcast_to(self._mean, self.shape)[()]
 
     @property
     def var(self) -> BroadcastableFloat:
-        """Variance of each element. Shape self.shape, read-only: copy before modifying"""
+        # Read-only view: copy before modifying
         return np.broadcast_to(self._var, self.shape)[()]
 
     @property
     @abstractmethod
     def _mean(self) -> BroadcastableFloat:
-        """Mean, broadcastable to self.shape"""
+        """Mean, broadcastable to `shape`."""
 
     @property
     @abstractmethod
     def _var(self) -> BroadcastableFloat:
-        """Variance, broadcastable to self.shape"""
+        """Variance, broadcastable to `shape`."""

@@ -20,7 +20,14 @@ from stats_toolbox.typing import (
 
 
 class MixtureDistribution(Distribution):
-    """Mixture of K distributions"""
+    """Weighted mixture of K distributions.
+
+    The distributions and the weights broadcast together. The icdf is not available.
+
+    Args:
+        distributions (Sequence[Distribution]): Components of the mixture, at least one.
+        weights (Sequence[BroadcastableFloat]): One non-negative weight per component, normalized to sum to 1.
+    """
 
     _distributions: tuple[Distribution, ...]
     _weights: NDArray[np.float64]  # (*weights_shape, K), components on the last axis
@@ -54,18 +61,19 @@ class MixtureDistribution(Distribution):
 
     @property
     def distributions(self) -> tuple[Distribution, ...]:
+        """Components of the mixture."""
         return self._distributions
 
     @property
     def weights(self) -> NDArray[np.float64]:
-        """Normalized weights. Shape (*weights_shape, K), components on the last axis"""
+        """Normalized weights. Shape (*weights_shape, K), components on the last axis."""
         return self._weights
 
     @staticmethod
     def _normalize_weights(
         weights: Sequence[BroadcastableFloat],
     ) -> NDArray[np.float64]:
-        """Stack the weights along a last axis of size K, check them, and normalize them over this axis"""
+        """Stack the weights on a last axis of size K, check them and normalize them to sum to 1."""
         arrays = [np.asarray(weight, dtype=np.float64) for weight in weights]
         weights_shape = broadcast_with_shape(
             [array.shape for array in arrays],

@@ -12,18 +12,7 @@ def broadcast_with_shape(
     shapes: Sequence[Shape],
     labels: Sequence[str],
 ) -> Shape:
-    """Broadcast of objects with shapes, following numpy rules.
-
-    Args:
-        shapes (Sequence[Shape]): Shapes to broadcast
-        labels (Sequence[str]): Names of the objects, one per shape, for reference in the error
-
-    Returns:
-        Shape: Broadcast shape
-
-    Raises:
-        BroadcastError: The shapes are not broadcastable
-    """
+    """Broadcast shapes following numpy rules, raising a BroadcastError naming the objects (labels) on failure."""
     try:
         return np.broadcast_shapes(*shapes)
     except ValueError as error:
@@ -36,7 +25,7 @@ def broadcast_with_shape(
 
 
 def check_has_axis(arr: NDArray, axis: int) -> None:
-    """Check that an array has the requested axis"""
+    """Check that an array has the requested axis."""
     if arr.ndim <= axis:
         raise ShapeError(
             f"Expected operations along axis {axis} but got an array with {arr.ndim} dimensions"
@@ -44,7 +33,7 @@ def check_has_axis(arr: NDArray, axis: int) -> None:
 
 
 def check_sufficient_size(arr: NDArray, axis: int, min_size: int) -> None:
-    """Check that an array has a sufficient size along a given axis"""
+    """Check that an array has a sufficient size along a given axis."""
 
     check_has_axis(arr, axis)
 
@@ -55,7 +44,7 @@ def check_sufficient_size(arr: NDArray, axis: int, min_size: int) -> None:
 
 
 def check_no_nan(arr: NDArray) -> None:
-    """Check that an array doesn't contain NaNs"""
+    """Check that an array doesn't contain NaNs."""
 
     nan_mask = np.isnan(arr)
 
@@ -67,7 +56,7 @@ def check_no_nan(arr: NDArray) -> None:
 
 
 def check_sorted_ascending(arr: NDArray[np.float64], strict: bool = False) -> None:
-    """Check that an array is sorted along the first dimension"""
+    """Check that an array is sorted along the first dimension, strictly if strict."""
 
     # Differences between consecutive elements along the first dimension
     diffs = np.diff(arr, axis=0)  # (n_array-1,m1,m2,...,mN)
@@ -86,7 +75,7 @@ def check_sorted_ascending(arr: NDArray[np.float64], strict: bool = False) -> No
 
 
 def _broadcast_shapes(shape_1: Shape, shape_2: Shape) -> Shape | None:
-    """Broadcast two shapes together, or return None if they are not broadcastable"""
+    """Broadcast two shapes together, or return None if they are not broadcastable."""
     try:
         return np.broadcast_shapes(shape_1, shape_2)
     except ValueError:
@@ -98,13 +87,11 @@ def check_shapes(
     shape_2: Shape,
     mode: Literal["strict", "broadcast_to", "secondary_dims", "first_dim"] = "strict",
 ) -> None:
-    """Check two array shapes are compatible
-
-    Modes:
-        strict: shapes are identical
-        broadcast_to: shape_1 is broadcastable to shape_2, shape_2 being left unchanged
-        secondary_dims: shapes are identical over all dimensions but the first
-        first_dim: shapes have the same size along the first dimension
+    """Check that two array shapes are compatible, following mode:
+    strict: shapes are identical
+    broadcast_to: shape_1 is broadcastable to shape_2, shape_2 being left unchanged
+    secondary_dims: shapes are identical over all dimensions but the first
+    first_dim: shapes have the same size along the first dimension
     """
 
     match mode:
@@ -132,7 +119,7 @@ def check_shapes(
 def check_indexes_along_axis(
     indexes: NDArray[np.int64], arr: NDArray, axis: int
 ) -> None:
-    """Check that indexes can be taken along the requested axis"""
+    """Check that indexes can be taken along the requested axis."""
     check_has_axis(arr, axis)
 
     invalid_mask = np.logical_or(indexes >= arr.shape[axis], indexes < 0)

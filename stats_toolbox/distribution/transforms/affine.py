@@ -21,7 +21,15 @@ from stats_toolbox.typing import (
 
 
 class AffineTransformationDistribution(Distribution):
-    """Affine transformation of a distribution : aX+b"""
+    """Affine transformation scale * X + loc of a distribution.
+
+    loc and scale broadcast with the baseline distribution.
+
+    Args:
+        distribution (Distribution): Baseline distribution X.
+        loc (BroadcastableFloat): Shift, finite.
+        scale (BroadcastableFloat): Factor, finite and non zero. A negative scale flips the distribution.
+    """
 
     _baseline_distribution: Distribution
     _loc: NDArray[np.float64]
@@ -49,14 +57,17 @@ class AffineTransformationDistribution(Distribution):
 
     @property
     def baseline_distribution(self) -> Distribution:
+        """Baseline distribution X."""
         return self._baseline_distribution
 
     @property
     def loc(self) -> NDArray[np.float64]:
+        """Shift."""
         return self._loc
 
     @property
     def scale(self) -> NDArray[np.float64]:
+        """Factor."""
         return self._scale
 
     @property
