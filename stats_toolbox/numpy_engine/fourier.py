@@ -26,7 +26,7 @@ class FourierGrid:
     """Regular grid of n points x0 + dx * k, with the dual frequency grid used by the FFT inversion.
 
     The grid trades off two constraints:
-    - its width n * dx must cover the useful support of the distribution, otherwise the mass wraps around from
+    - its width n * dx must cover the useful support of the density, otherwise the mass wraps around from
       one edge to the other (periodization);
     - dx must be small enough for the characteristic function to vanish at the Nyquist frequency,
       i.e. |phi(pi / dx)| ~ 0.

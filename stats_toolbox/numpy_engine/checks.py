@@ -10,13 +10,13 @@ from stats_toolbox.typing import Shape
 
 def broadcast_with_shape(
     shapes: Sequence[Shape],
-    labels: Sequence[str] = ["x", "distribution"],
+    labels: Sequence[str],
 ) -> Shape:
     """Broadcast of objects with shapes, following numpy rules.
 
     Args:
         shapes (Sequence[Shape]): Shapes to broadcast
-        labels (Sequence[str]): Names of the objects, for reference in the error
+        labels (Sequence[str]): Names of the objects, one per shape, for reference in the error
 
     Returns:
         Shape: Broadcast shape
