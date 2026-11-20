@@ -22,6 +22,13 @@ from stats_toolbox.typing import (
 
 @dataclass(frozen=True)
 class Bounds:
+    """Interval bounds, possibly infinite, broadcast together.
+
+    Args:
+        lower (BroadcastableFloat): Lower bound, -inf by default.
+        upper (BroadcastableFloat): Upper bound, +inf by default.
+    """
+
     lower: BroadcastableFloat = -np.inf
     upper: BroadcastableFloat = np.inf
 
@@ -39,13 +46,19 @@ class Bounds:
 
     @property
     def shape(self) -> Shape:
+        """Broadcast shape of the bounds."""
         return np.broadcast_shapes(self.lower.shape, self.upper.shape)
 
 
 class BoundedDistribution(Distribution):
-    """
-    Baseline distribution conditioned by bounds.
-    The bounds broadcast with the baseline distribution and can enlarge it.
+    """Base class of the distributions restricting a baseline distribution to bounds.
+
+    The bounds broadcast with the baseline distribution and can enlarge its shape. The characteristic function
+    is not available.
+
+    Args:
+        distribution (Distribution): Baseline distribution X.
+        bounds (Bounds): Bounds of the restriction.
     """
 
     _baseline_distribution: Distribution
@@ -61,10 +74,12 @@ class BoundedDistribution(Distribution):
 
     @property
     def baseline_distribution(self) -> Distribution:
+        """Baseline distribution X."""
         return self._baseline_distribution
 
     @property
     def bounds(self) -> Bounds:
+        """Bounds of the restriction."""
         return self._bounds
 
     @property
@@ -72,7 +87,7 @@ class BoundedDistribution(Distribution):
         return self._shape
 
     def _baseline_cdf_at(self, bound: NDArray, infinite_value: float) -> NDArray:
-        """Baseline cdf at a bound. Shape broadcast(bound.shape, baseline.shape), possibly smaller than self.shape"""
+        """Baseline cdf at a bound, infinite_value being used at infinite bounds."""
         infinite_mask = np.isinf(bound)
         baseline_cdf = self.baseline_distribution.cdf(np.where(infinite_mask, 0, bound))
         return read_only_array(np.where(infinite_mask, infinite_value, baseline_cdf))
@@ -80,10 +95,12 @@ class BoundedDistribution(Distribution):
     # Cached: the distribution is immutable. A LinearApprox baseline modified after construction is not followed
     @cached_property
     def lower_cdf(self) -> Probability:
+        """Baseline cdf at the lower bound."""
         return self._baseline_cdf_at(self.bounds.lower, infinite_value=0)
 
     @cached_property
     def upper_cdf(self) -> Probability:
+        """Baseline cdf at the upper bound."""
         return self._baseline_cdf_at(self.bounds.upper, infinite_value=1)
 
     def _cf(self, t: Frequency) -> CharacteristicValue:
@@ -91,7 +108,12 @@ class BoundedDistribution(Distribution):
 
 
 class TruncatedDistribution(BoundedDistribution):
-    """Truncated Distribution (example : X | X>a)"""
+    """Distribution of X conditioned on lower <= X <= upper. The mean and variance are not available.
+
+    Args:
+        distribution (Distribution): Baseline distribution X, with a positive probability mass within the bounds.
+        bounds (Bounds): Bounds of the conditioning.
+    """
 
     def __init__(self, distribution: Distribution, bounds: Bounds):
         super().__init__(distribution, bounds)
@@ -102,7 +124,7 @@ class TruncatedDistribution(BoundedDistribution):
 
     @cached_property
     def mass(self) -> Probability:
-        """Probability mass of the baseline distribution within the bounds"""
+        """Probability mass of the baseline distribution within the bounds."""
         return read_only_array(self.upper_cdf - self.lower_cdf)
 
     @property
@@ -128,7 +150,14 @@ class TruncatedDistribution(BoundedDistribution):
 
 
 class CensoredDistribution(BoundedDistribution):
-    """Censored Distribution (example : min(X,a))"""
+    """Distribution of X clipped to the bounds: min(max(X, lower), upper).
+
+    Finite bounds carry point masses, so the pdf, mean and variance are not available.
+
+    Args:
+        distribution (Distribution): Baseline distribution X.
+        bounds (Bounds): Bounds of the clipping.
+    """
 
     @property
     def mean(self) -> BroadcastableFloat:

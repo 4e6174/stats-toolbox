@@ -1,11 +1,30 @@
 # stats-toolbox
 
-Batches of probability distributions with a numpy-like interface: `pdf`, `cdf`, `icdf`, `cf` and sampling broadcast against your inputs like numpy arrays do.
+A toolbox to build, combine and experiment with probability distributions in Python.
+
+stats-toolbox treats distributions as objects you can evaluate, transform and sample from. Start from a classical law, an empirical sample or a density known on a grid, then reshape it (shift, rescale, bound, mix) or combine densities on grids (sums of independent variables), and look at the result through its density, cumulative distribution, quantiles, characteristic function or random draws.
+
+Everything works on batches: a distribution object holds an array of independent distributions, and its methods broadcast against your inputs as numpy arrays do. Comparing many parameter settings, running a sensitivity analysis or simulating a whole scenario grid takes a single call rather than a loop.
+
+## Tools
+
+**Distributions** (`stats_toolbox.distribution`). All share one interface: `pdf`, `cdf`, `icdf`, `cf`, `mean`, `var` and `sample`, with seed control through `rng`.
 
 - Parametric laws: `Normal`, `Exponential`, `Gamma`, `Beta`, `Uniform`
-- Non-parametric: `KDEDistribution`, `LinearApproxDistribution`
-- Transforms: affine transformation, truncation, censoring, mixture
-- A numpy engine for densities on grids: Fourier inversion, convolution, linear interpolation
+- `KDEDistribution`: gaussian kernel density estimate from observed samples
+- `LinearApproxDistribution`: distribution defined by piecewise linear approximations on grids
+
+**Transforms** (`stats_toolbox.distribution.transforms`) build a new distribution from existing ones.
+
+- `AffineTransformationDistribution`: `aX + b`
+- `TruncatedDistribution`: conditioning on bounds, `X | a < X < b`
+- `CensoredDistribution`: clipping to bounds, `min(max(X, a), b)`
+- `MixtureDistribution`: weighted mixture of several distributions
+
+**Numpy engine** (`stats_toolbox.numpy_engine`) is the computational core of the repo: batched numpy routines on functions sampled on grids, on which the distributions rely. Some of its tools are useful on their own, for instance to compute the distribution of a sum of independent variables:
+
+- `FourierGrid`, `pdf_to_cf`, `cf_to_pdf`: Fourier inversion between density and characteristic function
+- `convolve_pdf_values`, `convolve_cf_values`: convolution of densities or characteristic functions
 
 ## Installation
 

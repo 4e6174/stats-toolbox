@@ -9,10 +9,7 @@ from stats_toolbox.typing import Density, Probability, Value
 
 
 def support(lower: float = -np.inf, upper: float = np.inf):
-    """
-    Class decorator: restrict _pdf and _cdf to the closed interval [lower, upper].
-    Outside the support, the pdf is 0, and the cdf is 0 below lower and 1 from upper on (so cdf(upper) = 1).
-    """
+    """Class decorator restricting _pdf and _cdf to [lower, upper]: outside, the pdf is 0 and the cdf 0 or 1."""
     if not lower < upper:
         raise InvalidArgumentError(
             f"The support needs lower < upper, got [{lower}, {upper}]"
@@ -47,7 +44,7 @@ def support(lower: float = -np.inf, upper: float = np.inf):
 
 
 def check_attr_set(attr_name):
-    """Check instance attribute isn't None before calling a method"""
+    """Method decorator raising UnsupportedOperationError if an attribute is None."""
 
     def decorator(method):
         @wraps(method)
@@ -68,7 +65,7 @@ def check_attr_set(attr_name):
 def check_domain(
     name: str, value: NDArray, valid: NDArray[np.bool_], requirement: str
 ) -> None:
-    """Raise InvalidArgumentError if valid is False somewhere, naming the argument and the first invalid element"""
+    """Raise InvalidArgumentError if valid is False somewhere, naming the first invalid element."""
     if not np.all(valid):
         index = (
             tuple(np.argwhere(~np.asarray(valid))[0].tolist()) if np.ndim(valid) else ()
@@ -80,18 +77,18 @@ def check_domain(
 
 
 def check_finite(name: str, value: NDArray) -> None:
-    """Check that an argument has no NaN or infinite element"""
+    """Check that an argument has no NaN or infinite element."""
     check_domain(name, value, np.isfinite(value), "finite")
 
 
 def check_positive(name: str, value: NDArray) -> None:
-    """Check that an argument is finite and strictly positive"""
+    """Check that an argument is finite and strictly positive."""
     check_finite(name, value)
     check_domain(name, value, value > 0, "strictly positive")
 
 
 def read_only_array(value, dtype=np.float64) -> NDArray:
-    """Read-only copy of value: neither the distribution nor the caller can modify the stored array"""
+    """Read-only array copy of value."""
     array = np.array(value, dtype=dtype)
     array.flags.writeable = False
     return array

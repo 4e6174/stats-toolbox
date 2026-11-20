@@ -24,19 +24,13 @@ from stats_toolbox.numpy_engine.grid_search import (
 
 
 class LinearInterpolator:
-    """Piecewise linear interpolation of a function known on a grid.
-    The slopes of the segments are computed once at initialization, to speed up repeated evaluations.
+    """Piecewise linear interpolation of a function known on a grid, built once and evaluated by calling it.
 
     Args:
-        x_grid (NDArray[np.float64]): Grid of x values, sorted along the first dimension. Shape (n_grid,m1,m2,...,mN),
-            or (n_grid,) to share the same grid for all elements of y_grid
-        y_grid (NDArray[np.float64]): Grid of y values. Shape (n_grid,m1,m2,...,mN)
-        make_checks (bool): Perform health checks for NaNs, shapes and sorting of the grids at initialization
-
-    Evaluation: if y_grid has secondary dimensions, x must have the same number of dimensions (n_values,k1,...,kN),
-    with (m1,...,mN) broadcastable to (k1,...,kN), even when the x grid is shared (write x[None] for a single point
-    per element). Otherwise x can have any shape. The output has the shape of x. The shape of x
-    is always checked, whatever make_checks. NaN values in x propagate to the output.
+        x_grid (NDArray[np.float64]): Grid of x values, strictly increasing along axis 0. Shape (n_grid, m1, ..., mN),
+            or (n_grid,) to share it between all elements of y_grid.
+        y_grid (NDArray[np.float64]): Values on x_grid. Shape (n_grid, m1, ..., mN).
+        make_checks (bool): Check the grids (shapes, NaNs, sorting) at initialization.
     """
 
     def __init__(
@@ -75,7 +69,18 @@ class LinearInterpolator:
         outside: Literal["extrapolate", "fill", "clip"] = "extrapolate",
         fill_value: float = np.nan,
     ) -> NDArray[np.float64] | np.float64:
+        """Evaluate the interpolation.
 
+        Args:
+            x (NDArray[np.float64] | float): Points. Any shape if y_grid is 1D, otherwise (n_values, k1, ..., kN)
+                with (m1, ..., mN) broadcastable to (k1, ..., kN): write x[None] for a single point per element.
+            outside (Literal["extrapolate", "fill", "clip"]): Behavior outside the grid: extend the extreme
+                segments, return fill_value, or return the extreme values.
+            fill_value (float): Value outside the grid when outside is "fill".
+
+        Returns:
+            NDArray[np.float64] | np.float64: Interpolated values, in the shape of x.
+        """
         x = np.asarray(x, dtype=np.float64)
 
         # Cheap check, always performed: the y grid sets the shape of x, even with a shared x grid
@@ -113,7 +118,7 @@ def linear_interpolation(
     fill_value: float = np.nan,
     make_checks: bool = True,
 ) -> NDArray[np.float64] | np.float64:
-    """Single evaluation of a piecewise linear approximation, see LinearInterpolator"""
+    """Single evaluation of a piecewise linear interpolation, see LinearInterpolator for the arguments."""
 
     return LinearInterpolator(x_grid, y_grid, make_checks=make_checks)(
         x, outside=outside, fill_value=fill_value

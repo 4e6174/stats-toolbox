@@ -28,12 +28,16 @@ from stats_toolbox.typing import (
 
 
 class KDEDistribution(Distribution):
-    """Gaussian kernel density estimation, built independently for each element of the distribution shape.
+    """Gaussian kernel density estimate from observed samples. The icdf is not available.
+
+    Math:
+        f(x) = 1/n * sum_i phi((x - x_i) / h) / h, with x_1..x_n the samples, h the kernel_std and phi the
+        standard normal density.
 
     Args:
-        samples (Value): Observed samples. Shape (n_samples,m1,m2,...,mN)
-        kernel_std (BroadcastableFloat): Standard deviation of the gaussian kernel (bandwidth),
-            broadcastable to (m1,m2,...,mN)
+        samples (Value): Observed samples. Shape (n_samples, *shape).
+        kernel_std (BroadcastableFloat): Bandwidth (standard deviation of the kernel), strictly positive and
+            broadcastable to shape.
     """
 
     _samples: NDArray[np.float64]
@@ -52,22 +56,22 @@ class KDEDistribution(Distribution):
 
     @property
     def samples(self) -> NDArray[np.float64]:
-        """Observed samples. Shape (n_samples,m1,m2,...,mN)"""
+        """Observed samples. Shape (n_samples, *shape)."""
         return self._samples
 
     @property
     def kernel_std(self) -> NDArray[np.float64]:
-        """Standard deviation of the kernel. Shape (m1,m2,...,mN)"""
+        """Bandwidth of the kernel. Shape `shape`."""
         return self._kernel_std
 
     @staticmethod
     def _gaussian_pdf(z: NDArray) -> NDArray:
-        """Density of the standard normal distribution"""
+        """Density of the standard normal distribution."""
         return np.exp(-(z**2) / 2) / np.sqrt(2 * np.pi)
 
     @staticmethod
     def _gaussian_cdf(z: NDArray) -> NDArray:
-        """Cumulative distribution function of the standard normal distribution"""
+        """Cdf of the standard normal distribution."""
         return (1 / 2) * (1 + erf(z / np.sqrt(2)))
 
     @property
@@ -85,7 +89,7 @@ class KDEDistribution(Distribution):
     def _kernel_average(
         self, x: Value, kernel: Callable[[NDArray], NDArray]
     ) -> NDArray:
-        """Average of the standardized kernel over the samples, added as a last dimension"""
+        """Average over the samples of the kernel applied to the standardized distances to x."""
         x = x[..., np.newaxis]  # (...,m1,...,mN,1)
         samples = np.moveaxis(self.samples, 0, -1)  # (m1,...,mN,n_samples)
         kernel_std = self.kernel_std[..., np.newaxis]  # (m1,...,mN,1)

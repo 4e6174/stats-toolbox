@@ -31,10 +31,16 @@ from stats_toolbox.typing import (
 
 @support(lower=0.0)
 class Exponential(ParametricDistribution):
-    """Exponential distribution"""
+    """Exponential distribution on [0, +inf).
+
+    Math:
+        f(x) = exp(-x / mean) / mean
+
+    Args:
+        mean (BroadcastableFloat): Mean (inverse of the rate), strictly positive.
+    """
 
     def __init__(self, mean: BroadcastableFloat):
-
         self._params = Parameters({labels.MEAN: mean}, positive=[labels.MEAN])
 
     @property
@@ -60,7 +66,11 @@ class Exponential(ParametricDistribution):
 
 @support(lower=0.0, upper=1.0)
 class Uniform(ParametricDistribution):
-    """Uniform distribution on [0, 1], without parameters"""
+    """Uniform distribution on [0, 1]. Use AffineTransformationDistribution for other intervals.
+
+    Math:
+        f(x) = 1
+    """
 
     def __init__(self):
         self._params = Parameters({})
@@ -88,7 +98,15 @@ class Uniform(ParametricDistribution):
 
 
 class Normal(ParametricDistribution):
-    """Gaussian/Normal distribution"""
+    """Normal (gaussian) distribution.
+
+    Math:
+        f(x) = exp(-(x - mean)^2 / (2 * std^2)) / (std * sqrt(2 * pi))
+
+    Args:
+        mean (BroadcastableFloat): Mean.
+        std (BroadcastableFloat): Standard deviation, strictly positive.
+    """
 
     def __init__(self, mean: BroadcastableFloat, std: BroadcastableFloat):
         self._params = Parameters(
@@ -120,8 +138,14 @@ class Normal(ParametricDistribution):
 
 @support(lower=0.0)
 class Gamma(ParametricDistribution):
-    """
-    Gamma distribution of shape alpha > 0 and scale theta > 0 (not rate)
+    """Gamma distribution on [0, +inf).
+
+    Math:
+        f(x) = x^(alpha - 1) * exp(-x / theta) / (Gamma(alpha) * theta^alpha)
+
+    Args:
+        alpha (BroadcastableFloat): Shape parameter, strictly positive.
+        theta (BroadcastableFloat): Scale parameter (not rate), strictly positive.
     """
 
     def __init__(self, alpha: BroadcastableFloat, theta: BroadcastableFloat):
@@ -166,8 +190,14 @@ class Gamma(ParametricDistribution):
 
 @support(lower=0.0, upper=1.0)
 class Beta(ParametricDistribution):
-    """
-    Beta distribution of shapes alpha > 0 and beta > 0 on [0, 1]
+    """Beta distribution on [0, 1]. The characteristic function is not available.
+
+    Math:
+        f(x) = x^(alpha - 1) * (1 - x)^(beta - 1) / B(alpha, beta)
+
+    Args:
+        alpha (BroadcastableFloat): First shape parameter, strictly positive.
+        beta (BroadcastableFloat): Second shape parameter, strictly positive.
     """
 
     def __init__(self, alpha: BroadcastableFloat, beta: BroadcastableFloat):

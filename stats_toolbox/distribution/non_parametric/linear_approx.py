@@ -22,10 +22,18 @@ from stats_toolbox.typing import (
 
 
 class LinearApproxDistribution(Distribution):
-    """Distribution whose methods are piecewise linear approximations, set from grids with set_method.
+    """Distribution whose methods are piecewise linear approximations on grids.
 
-    The grids follow the convention of the numpy engine: axis 0 is the axis of the grid points, and is not part
-    of the distribution shape.
+    Created empty, its methods and properties are then set with set_method and set_property. Using one that
+    is not set raises UnsupportedOperationError. Outside their grid, pdf and cf are 0, cdf and icdf are
+    extrapolated.
+
+    Math:
+        f(x) = y_k + (y_{k+1} - y_k) * (x - x_k) / (x_{k+1} - x_k) for x_k <= x <= x_{k+1}, with (x_k, y_k)
+        the grid given to set_method.
+
+    Args:
+        shape (Shape): Shape of the distribution.
     """
 
     pdf_approx: LinearInterpolator | None
@@ -46,7 +54,12 @@ class LinearApproxDistribution(Distribution):
         self._var = None
 
     def set_property(self, property: Literal["mean", "var"], value: BroadcastableFloat):
-        """Set the mean or the variance. Value broadcastable to the shape of the distribution"""
+        """Set the mean or the variance.
+
+        Args:
+            property (Literal["mean", "var"]): Property to set.
+            value (BroadcastableFloat): Value, broadcastable to `shape`.
+        """
         value = np.asarray(value, dtype=np.float64)
         check_shapes(value.shape, self.shape, mode="broadcast_to")
         match property:
@@ -66,10 +79,11 @@ class LinearApproxDistribution(Distribution):
         """Set a method from its values on a grid.
 
         Args:
-            method: Method to set
-            x_grid: Grid of the argument, sorted along the first axis. Shape (n_grid,) shared by all elements,
-                or (n_grid, *shape)
-            y_grid: Values of the method on the grid. Shape (n_grid, *shape)
+            method (Literal["pdf", "cdf", "icdf", "cf"]): Method to set.
+            x_grid (Value | Probability | Frequency): Arguments of the method, strictly increasing along axis 0.
+                Shape (n_grid,) shared by all elements, or (n_grid, *shape).
+            y_grid (Value | Density | Probability | CharacteristicValue): Values of the method on x_grid.
+                Shape (n_grid, *shape).
         """
         x_grid = np.asarray(x_grid, dtype=np.float64)
         y_grid = np.asarray(
@@ -108,12 +122,7 @@ class LinearApproxDistribution(Distribution):
     def _interpolate(
         self, interpolator: LinearInterpolator, x: NDArray[np.float64], **kwargs
     ) -> NDArray:
-        """Adapter from the broadcasting rule of Distribution to the convention of the numpy engine.
-
-        x has the output shape (*lead, *trailing), trailing being self.shape possibly enlarged on its axes of
-        size 1 (Distribution._evaluate). The leading axes are flattened into one explicit axis of points
-        (L, *trailing), L = 1 without leading axis, so that the engine never has to guess it.
-        """
+        """Evaluate an interpolator on x, flattening its leading axes into the grid axis of the numpy engine."""
         n_lead = x.ndim - len(self.shape)
         lead, trailing = x.shape[:n_lead], x.shape[n_lead:]
         # int(np.prod(lead)) rather than reshape(-1, ...), which is ambiguous when a leading axis has size 0
