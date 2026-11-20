@@ -21,6 +21,7 @@ from conftest import (
 from stats_toolbox.distribution import (
     LinearApproxDistribution,
     Normal,
+    as_grid_points,
 )
 from stats_toolbox.distribution.transforms import (
     Bounds,
@@ -90,6 +91,30 @@ def test_linear_approx_enlarged_axes_of_size_1(per_element_grid: bool):
         for k in range(3):
             expected = getattr(dist, method)(x[..., k : k + 1])[..., 0]
             np.testing.assert_array_equal(res[..., k], expected, err_msg=method)
+
+
+@pytest.mark.parametrize("x_shape", [(), (5,), (2, 5)])
+@pytest.mark.parametrize("dist_shape", [(), (3,), (3, 4)])
+def test_as_points_evaluates_each_point_on_every_element(x_shape, dist_shape):
+    """as_grid_points adds len(dist.shape) unit axes on the right, without copy: each point of x is evaluated on every
+    element, and the output has the shape (*x.shape, *dist.shape)."""
+    dist = Normal(np.arange(np.prod(dist_shape, dtype=int)).reshape(dist_shape), 1.0)
+    x = np.random.default_rng(0).normal(size=x_shape)
+    points = as_grid_points(x, dist)
+    assert points.shape == x_shape + (1,) * len(dist_shape)
+    assert np.shares_memory(points, x) or x.ndim == 0
+    pdf = dist.pdf(points)
+    assert np.shape(pdf) == x_shape + dist_shape
+    # Element-wise reference: point x[i] on distribution element j
+    expected = np.exp(
+        -((x[(...,) + (None,) * len(dist_shape)] - dist.mean) ** 2) / 2
+    ) / np.sqrt(2 * np.pi)
+    np.testing.assert_allclose(pdf, expected)
+
+
+def test_as_points_accepts_lists():
+    """as_grid_points converts lists, like the methods of the distributions."""
+    assert as_grid_points([0.0, 1.0], Normal([0.0, 1.0, 2.0], 1.0)).shape == (2, 1)
 
 
 # Sampling

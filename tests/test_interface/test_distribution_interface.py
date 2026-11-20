@@ -60,18 +60,19 @@ def test_parameters_accept_lists_and_ints():
     assert Exponential([1, 2]).cf(0.5).shape == (2,)
 
 
-def test_parameters_set_keeps_shape():
-    """Parameters.set accepts a new value of the same shape, and refuses a change of shape."""
-    params = Parameters({"mean": [0.0, 1.0], "std": 1.0})
-    params.set("std", [2, 3])
-    assert params.get("std").dtype == np.float64
-    with pytest.raises(ShapeError, match="shape"):
-        params.set("mean", [0.0, 1.0, 2.0])
-    with pytest.raises(ShapeError, match="shape"):
-        params.set("std", np.ones((4, 2)))
-    # A refused change leaves the parameters as they were
-    assert params.get("mean").shape == (2,)
-    assert params.shape == (2,)
+def test_parameters_refuse_values_outside_their_domain():
+    """Parameters raises InvalidArgumentError for a non finite value, or a non strictly positive value of a
+    parameter declared positive."""
+    cases = [
+        ({"mean": np.nan}, []),
+        ({"mean": [0.0, np.inf]}, []),
+        ({"std": 0.0}, ["std"]),
+        ({"std": [[1.0, 2.0], [-1.0, 3.0]]}, ["std"]),
+        ({"std": np.inf}, ["std"]),
+    ]
+    for params, positive in cases:
+        with pytest.raises(InvalidArgumentError):
+            Parameters(params, positive=positive)
 
 
 def test_mean_and_var_have_distribution_shape(built: Built):

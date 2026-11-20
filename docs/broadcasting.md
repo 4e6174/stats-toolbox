@@ -59,7 +59,7 @@ dist.pdf(0.5)  # (3,)
 
 ### Evaluate n points on every distribution
 
-Your points must live on an axis that faces no axis of the distribution. Append `len(dist.shape)` axes of size 1 on the right:
+Your points must live on an axis that faces no axis of the distribution. Append `len(dist.shape)` axes of size 1 on the right, by hand or with `as_grid_points`:
 
 ```python
 x = np.linspace(-3, 3, 5)  # (5,)
@@ -70,10 +70,13 @@ dist2 = Normal(mean=np.zeros((3, 1)), std=np.ones((1, 4)))  # shape (3, 4)
 dist2.pdf(x[:, None, None])  # (5, 3, 4)
 
 # works for any shape
-dist.pdf(x.reshape(x.shape + (1,) * len(dist.shape)))
+from stats_toolbox.distribution import as_grid_points
+
+dist.pdf(as_grid_points(x, dist))  # (5, 3)
+dist2.pdf(as_grid_points(x, dist2))  # (5, 3, 4)
 ```
 
-The reshaped array is a view: nothing is copied.
+`as_grid_points` returns a view: nothing is copied.
 
 Without the extra axis, `dist.pdf(x)` asks something else: *one point per distribution*. It works if `x.shape == dist.shape`, and fails otherwise.
 
@@ -100,8 +103,7 @@ dist.cdf(samples)  # (1000, 3)
 
 ```python
 grid = FourierGrid(x0=-10.0, dx=0.1, n=256)
-t = grid.t.reshape(grid.t.shape + (1,) * len(dist.shape))
-cf_values = dist.cf(t)  # (256, 3)
+cf_values = dist.cf(as_grid_points(grid.t, dist))  # (256, 3)
 ```
 
 The result follows the convention of the Fourier and convolution modules: axis 0 is the grid axis, and the following axes are batch axes. For example, `convolve_cf_values(cf_values, axis=-1)` gives the characteristic function of the sum of the 3 variables, with shape `(256,)`.
@@ -144,7 +146,7 @@ The three elements are **independent copies** of the baseline, each truncated by
 ## 6. Good practices
 
 1. **Print `dist.shape` first.** Most shape errors come from a wrong assumption about it. In a notebook, check it before the first evaluation.
-2. **Write the axes you mean.** Prefer `x[:, None]` or `x.reshape(...)` over relying on a coincidence of sizes. `x[:, None]` says "points"; a bare `x` says "one value per distribution".
+2. **Write the axes you mean.** Prefer `x[:, None]` or `as_grid_points(x, dist)` over relying on a coincidence of sizes. `x[:, None]` says "points"; a bare `x` says "one value per distribution".
 3. **Test with sizes that differ.** If you prototype with `n == dist.shape[0]`, a missing `[:, None]` goes unnoticed because both readings are valid. Use `n = 7` and a shape such as `(3,)` while developing.
 4. **Assert output shapes.** A one-line `assert r.shape == (n, *dist.shape)` after an evaluation documents your intent and catches mistakes early.
 5. **Batch instead of looping.** One distribution of shape `(1000,)` evaluated once is much faster than 1000 distributions of shape `()` in a Python loop. Elements are independent, so batching is free.

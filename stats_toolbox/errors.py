@@ -23,3 +23,11 @@ class GridError(StatsToolboxError, ValueError):
 
 class UnsupportedOperationError(StatsToolboxError, NotImplementedError):
     """Error raised when an operation is not available for an object."""
+
+    @classmethod
+    def of(
+        cls, operation: str, obj: object, hint: str = ""
+    ) -> "UnsupportedOperationError":
+        """Error with the message '<operation> is not available for <class of obj>', followed by the hint if any"""
+        message = f"{operation} is not available for {type(obj).__name__}"
+        return cls(f"{message}: {hint}" if hint else message)

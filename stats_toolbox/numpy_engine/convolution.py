@@ -2,8 +2,8 @@
 
 Convention of the numpy engine, different from the broadcasting rule of the distributions: axis 0 is the axis
 of the grid points, and the following axes (m1,...,mN) are batch axes. To feed these functions from a
-distribution, evaluate it on a grid with len(dist.shape) unit axes on the right, for example
-dist.cf(grid.t.reshape(grid.t.shape + (1,) * len(dist.shape))).
+distribution, evaluate it on a grid with len(dist.shape) unit axes on the right, with as_grid_points from
+stats_toolbox.distribution: dist.cf(as_grid_points(grid.t, dist)).
 """
 
 import numpy as np

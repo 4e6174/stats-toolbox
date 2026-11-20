@@ -4,7 +4,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from stats_toolbox.distribution.core import Distribution, as_rng
-from stats_toolbox.errors import InvalidArgumentError
+from stats_toolbox.distribution.utils import read_only_array
+from stats_toolbox.errors import InvalidArgumentError, UnsupportedOperationError
 from stats_toolbox.numpy_engine.checks import broadcast_with_shape, check_shapes
 from stats_toolbox.typing import (
     BroadcastableFloat,
@@ -21,8 +22,8 @@ from stats_toolbox.typing import (
 class MixtureDistribution(Distribution):
     """Mixture of K distributions"""
 
-    distributions: list[Distribution]
-    weights: NDArray[np.float64]  # (*weights_shape, K), components on the last axis
+    _distributions: tuple[Distribution, ...]
+    _weights: NDArray[np.float64]  # (*weights_shape, K), components on the last axis
     _shape: Shape
 
     def __init__(
@@ -38,8 +39,8 @@ class MixtureDistribution(Distribution):
                 f"for {len(distributions)} distributions"
             )
 
-        self.distributions = list(distributions)
-        self.weights = self._normalize_weights(weights)
+        self._distributions = tuple(distributions)
+        self._weights = read_only_array(self._normalize_weights(weights))
 
         labels = [
             f"distribution {i} ({type(distrib).__name__})"
@@ -50,6 +51,15 @@ class MixtureDistribution(Distribution):
             + [self.weights.shape[:-1]],
             labels + ["weights"],
         )
+
+    @property
+    def distributions(self) -> tuple[Distribution, ...]:
+        return self._distributions
+
+    @property
+    def weights(self) -> NDArray[np.float64]:
+        """Normalized weights. Shape (*weights_shape, K), components on the last axis"""
+        return self._weights
 
     @staticmethod
     def _normalize_weights(
@@ -114,7 +124,7 @@ class MixtureDistribution(Distribution):
         )
 
     def _icdf(self, x: Probability) -> Value:
-        raise NotImplementedError("ICDF is not accessible for Mixture distribution")
+        raise UnsupportedOperationError.of("icdf", self)
 
     def _cf(self, t: Frequency) -> CharacteristicValue:
         return self._average_over_weights(

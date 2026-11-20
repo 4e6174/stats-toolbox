@@ -1,6 +1,12 @@
 import numpy as np
+from numpy.typing import NDArray
 
 from stats_toolbox.distribution.core import Distribution
+from stats_toolbox.distribution.utils import (
+    check_domain,
+    check_finite,
+    read_only_array,
+)
 from stats_toolbox.numpy_engine.checks import broadcast_with_shape, check_shapes
 from stats_toolbox.typing import (
     BroadcastableFloat,
@@ -17,9 +23,9 @@ from stats_toolbox.typing import (
 class AffineTransformationDistribution(Distribution):
     """Affine transformation of a distribution : aX+b"""
 
-    baseline_distribution: Distribution
-    loc: BroadcastableFloat
-    scale: BroadcastableFloat
+    _baseline_distribution: Distribution
+    _loc: NDArray[np.float64]
+    _scale: NDArray[np.float64]
     _shape: Shape
 
     def __init__(
@@ -28,16 +34,30 @@ class AffineTransformationDistribution(Distribution):
         loc: BroadcastableFloat,
         scale: BroadcastableFloat,
     ):
-        self.baseline_distribution = distribution
-        self.loc = loc
-        self.scale = scale
-        params_shape = broadcast_with_shape(
-            (np.asarray(loc).shape, np.asarray(scale).shape), ("loc", "scale")
-        )
+        loc, scale = read_only_array(loc), read_only_array(scale)
+        check_finite("loc", loc)
+        check_finite("scale", scale)
+        check_domain("scale", scale, scale != 0, "non zero")
+        self._baseline_distribution = distribution
+        self._loc = loc
+        self._scale = scale
+        params_shape = broadcast_with_shape((loc.shape, scale.shape), ("loc", "scale"))
         self._shape = broadcast_with_shape(
             (params_shape, distribution.shape),
             ("loc and scale", "baseline distribution"),
         )
+
+    @property
+    def baseline_distribution(self) -> Distribution:
+        return self._baseline_distribution
+
+    @property
+    def loc(self) -> NDArray[np.float64]:
+        return self._loc
+
+    @property
+    def scale(self) -> NDArray[np.float64]:
+        return self._scale
 
     @property
     def shape(self) -> Shape:

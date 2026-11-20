@@ -18,6 +18,7 @@ from stats_toolbox.distribution.parametric.core import (
     ParametricDistribution,
 )
 from stats_toolbox.distribution.utils import support
+from stats_toolbox.errors import UnsupportedOperationError
 from stats_toolbox.typing import (
     BroadcastableFloat,
     CharacteristicValue,
@@ -34,7 +35,7 @@ class Exponential(ParametricDistribution):
 
     def __init__(self, mean: BroadcastableFloat):
 
-        self.params = Parameters({labels.MEAN: mean})
+        self._params = Parameters({labels.MEAN: mean}, positive=[labels.MEAN])
 
     @property
     def _mean(self) -> BroadcastableFloat:
@@ -62,7 +63,7 @@ class Uniform(ParametricDistribution):
     """Uniform distribution on [0, 1], without parameters"""
 
     def __init__(self):
-        self.params = Parameters({})
+        self._params = Parameters({})
 
     @property
     def _mean(self) -> BroadcastableFloat:
@@ -90,7 +91,9 @@ class Normal(ParametricDistribution):
     """Gaussian/Normal distribution"""
 
     def __init__(self, mean: BroadcastableFloat, std: BroadcastableFloat):
-        self.params = Parameters({labels.MEAN: mean, labels.STD: std})
+        self._params = Parameters(
+            {labels.MEAN: mean, labels.STD: std}, positive=[labels.STD]
+        )
 
     @property
     def _mean(self) -> BroadcastableFloat:
@@ -122,7 +125,10 @@ class Gamma(ParametricDistribution):
     """
 
     def __init__(self, alpha: BroadcastableFloat, theta: BroadcastableFloat):
-        self.params = Parameters({labels.ALPHA: alpha, labels.THETA: theta})
+        self._params = Parameters(
+            {labels.ALPHA: alpha, labels.THETA: theta},
+            positive=[labels.ALPHA, labels.THETA],
+        )
 
     @property
     def _alpha(self) -> BroadcastableFloat:
@@ -165,7 +171,10 @@ class Beta(ParametricDistribution):
     """
 
     def __init__(self, alpha: BroadcastableFloat, beta: BroadcastableFloat):
-        self.params = Parameters({labels.ALPHA: alpha, labels.BETA: beta})
+        self._params = Parameters(
+            {labels.ALPHA: alpha, labels.BETA: beta},
+            positive=[labels.ALPHA, labels.BETA],
+        )
 
     @property
     def _alpha(self) -> BroadcastableFloat:
@@ -197,6 +206,4 @@ class Beta(ParametricDistribution):
         return betaincinv(self._alpha, self._beta, x)
 
     def _cf(self, t: Frequency) -> CharacteristicValue:
-        raise NotImplementedError(
-            "Characteristic function is not accessible for Beta distributions"
-        )
+        raise UnsupportedOperationError.of("cf", self)

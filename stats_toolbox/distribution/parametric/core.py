@@ -1,10 +1,15 @@
 from abc import abstractmethod
+from collections.abc import Sequence
 
 import numpy as np
 from numpy.typing import NDArray
 
 from stats_toolbox.distribution.core import Distribution
-from stats_toolbox.errors import ShapeError
+from stats_toolbox.distribution.utils import (
+    check_finite,
+    check_positive,
+    read_only_array,
+)
 from stats_toolbox.numpy_engine.checks import broadcast_with_shape
 from stats_toolbox.typing import BroadcastableFloat, Shape
 
@@ -18,17 +23,26 @@ def _broadcast_params_shape(params: dict[str, NDArray]) -> Shape:
 class Parameters:
     """Parameters of a distribution, converted to float64 and broadcast together.
 
-    The shape is fixed at construction: values can change, the shape cannot.
+    All the parameters must be finite, and those listed in positive strictly positive.
+    Immutable: the values are stored as read-only copies.
     """
 
     _params: dict[str, NDArray[np.float64]]
     _shape: Shape
 
-    def __init__(self, params_dict: dict[str, BroadcastableFloat]):
-        self._params = {
-            name: np.asarray(value, dtype=np.float64)
-            for name, value in params_dict.items()
-        }
+    def __init__(
+        self,
+        params_dict: dict[str, BroadcastableFloat],
+        positive: Sequence[str] = (),
+    ):
+        self._params = {}
+        for name, value in params_dict.items():
+            value = read_only_array(value)
+            if name in positive:
+                check_positive(name, value)
+            else:
+                check_finite(name, value)
+            self._params[name] = value
         self._shape = _broadcast_params_shape(self._params)
 
     @property
@@ -36,16 +50,7 @@ class Parameters:
         return self._shape
 
     def get(self, name: str) -> NDArray[np.float64]:
-        return self._params.get(name)
-
-    def set(self, name: str, value: BroadcastableFloat):
-        params = {**self._params, name: np.asarray(value, dtype=np.float64)}
-        shape = _broadcast_params_shape(params)
-        if shape != self._shape:
-            raise ShapeError(
-                f"Cannot change the shape of the parameters from {self._shape} to {shape}: build a new distribution instead"
-            )
-        self._params = params
+        return self._params[name]
 
 
 class ParametricDistribution(Distribution):
@@ -53,7 +58,11 @@ class ParametricDistribution(Distribution):
     Distribution defined by parameters, whose shape is the broadcast shape of the parameters.
     """
 
-    params: Parameters
+    _params: Parameters  # Set by the constructor of each subclass
+
+    @property
+    def params(self) -> Parameters:
+        return self._params
 
     @property
     def shape(self) -> Shape:

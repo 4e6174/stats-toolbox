@@ -1,4 +1,4 @@
-from stats_toolbox.distribution.core import Distribution
+from stats_toolbox.distribution.core import Distribution, as_grid_points
 from stats_toolbox.distribution.non_parametric import (
     KDEDistribution,
     LinearApproxDistribution,
@@ -20,4 +20,5 @@ __all__: list[str] = [
     "LinearApproxDistribution",
     "Normal",
     "Uniform",
+    "as_grid_points",
 ]

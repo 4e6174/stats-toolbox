@@ -5,7 +5,12 @@ from numpy.typing import NDArray
 from scipy.special import erf
 
 from stats_toolbox.distribution.core import Distribution, as_rng
-from stats_toolbox.errors import InvalidArgumentError
+from stats_toolbox.distribution.utils import (
+    check_finite,
+    check_positive,
+    read_only_array,
+)
+from stats_toolbox.errors import UnsupportedOperationError
 from stats_toolbox.numpy_engine.checks import (
     check_shapes,
     check_sufficient_size,
@@ -31,24 +36,29 @@ class KDEDistribution(Distribution):
             broadcastable to (m1,m2,...,mN)
     """
 
-    samples: Value
-    kernel_std: BroadcastableFloat
+    _samples: NDArray[np.float64]
+    _kernel_std: NDArray[np.float64]
 
     def __init__(self, samples: Value, kernel_std: BroadcastableFloat):
-        samples = np.array(samples, dtype=np.float64)
+        samples = read_only_array(samples)
         check_sufficient_size(samples, axis=0, min_size=1)
-        if np.isnan(samples).any():
-            raise InvalidArgumentError("KDE samples must not contain NaN")
-        self.samples = samples
+        check_finite("samples", samples)
+        self._samples = samples
 
-        check_shapes(np.shape(kernel_std), self.shape, mode="broadcast_to")
-        if not np.all(np.asarray(kernel_std) > 0):
-            raise InvalidArgumentError(
-                "Kernel standard deviation must be strictly positive"
-            )
-        self.kernel_std = np.broadcast_to(
-            np.asarray(kernel_std, dtype=np.float64), self.shape
-        )
+        kernel_std = read_only_array(kernel_std)
+        check_shapes(kernel_std.shape, self.shape, mode="broadcast_to")
+        check_positive("kernel_std", kernel_std)
+        self._kernel_std = np.broadcast_to(kernel_std, self.shape)
+
+    @property
+    def samples(self) -> NDArray[np.float64]:
+        """Observed samples. Shape (n_samples,m1,m2,...,mN)"""
+        return self._samples
+
+    @property
+    def kernel_std(self) -> NDArray[np.float64]:
+        """Standard deviation of the kernel. Shape (m1,m2,...,mN)"""
+        return self._kernel_std
 
     @staticmethod
     def _gaussian_pdf(z: NDArray) -> NDArray:
@@ -88,7 +98,7 @@ class KDEDistribution(Distribution):
         return self._kernel_average(x, self._gaussian_cdf)
 
     def _icdf(self, x: Probability) -> Value:
-        raise NotImplementedError("ICDF is not accessible for KDE distributions")
+        raise UnsupportedOperationError.of("icdf", self)
 
     def _cf(self, t: Frequency) -> CharacteristicValue:
         # Gaussian kernel contributes a gaussian factor, the samples an empirical characteristic function

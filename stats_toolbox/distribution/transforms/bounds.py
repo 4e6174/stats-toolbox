@@ -1,10 +1,12 @@
 from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
 from numpy.typing import NDArray
 
 from stats_toolbox.distribution.core import Distribution
-from stats_toolbox.errors import InvalidArgumentError
+from stats_toolbox.distribution.utils import read_only_array
+from stats_toolbox.errors import InvalidArgumentError, UnsupportedOperationError
 from stats_toolbox.numpy_engine.checks import broadcast_with_shape, check_shapes
 from stats_toolbox.typing import (
     BroadcastableFloat,
@@ -25,8 +27,8 @@ class Bounds:
 
     def __post_init__(self):
         # Frozen dataclass: attributes are converted through object.__setattr__
-        object.__setattr__(self, "lower", np.asarray(self.lower, dtype=np.float64))
-        object.__setattr__(self, "upper", np.asarray(self.upper, dtype=np.float64))
+        object.__setattr__(self, "lower", read_only_array(self.lower))
+        object.__setattr__(self, "upper", read_only_array(self.upper))
         broadcast_with_shape(
             (self.lower.shape, self.upper.shape), ("lower bound", "upper bound")
         )
@@ -46,16 +48,24 @@ class BoundedDistribution(Distribution):
     The bounds broadcast with the baseline distribution and can enlarge it.
     """
 
-    baseline_distribution: Distribution
-    bounds: Bounds
+    _baseline_distribution: Distribution
+    _bounds: Bounds
     _shape: Shape
 
     def __init__(self, distribution: Distribution, bounds: Bounds):
-        self.baseline_distribution = distribution
-        self.bounds = bounds
+        self._baseline_distribution = distribution
+        self._bounds = bounds
         self._shape = broadcast_with_shape(
             (bounds.shape, distribution.shape), ("bounds", "baseline distribution")
         )
+
+    @property
+    def baseline_distribution(self) -> Distribution:
+        return self._baseline_distribution
+
+    @property
+    def bounds(self) -> Bounds:
+        return self._bounds
 
     @property
     def shape(self) -> Shape:
@@ -65,21 +75,19 @@ class BoundedDistribution(Distribution):
         """Baseline cdf at a bound. Shape broadcast(bound.shape, baseline.shape), possibly smaller than self.shape"""
         infinite_mask = np.isinf(bound)
         baseline_cdf = self.baseline_distribution.cdf(np.where(infinite_mask, 0, bound))
-        return np.where(infinite_mask, infinite_value, baseline_cdf)
+        return read_only_array(np.where(infinite_mask, infinite_value, baseline_cdf))
 
-    # Not cached: the parameters of the baseline can change after construction (only its shape is fixed)
-    @property
+    # Cached: the distribution is immutable. A LinearApprox baseline modified after construction is not followed
+    @cached_property
     def lower_cdf(self) -> Probability:
         return self._baseline_cdf_at(self.bounds.lower, infinite_value=0)
 
-    @property
+    @cached_property
     def upper_cdf(self) -> Probability:
         return self._baseline_cdf_at(self.bounds.upper, infinite_value=1)
 
     def _cf(self, t: Frequency) -> CharacteristicValue:
-        raise NotImplementedError(
-            "Characteristic function is not accessible for Truncated and Censored Distributions"
-        )
+        raise UnsupportedOperationError.of("cf", self)
 
 
 class TruncatedDistribution(BoundedDistribution):
@@ -92,22 +100,18 @@ class TruncatedDistribution(BoundedDistribution):
                 "Baseline distribution has no probability mass within the bounds"
             )
 
-    @property
+    @cached_property
     def mass(self) -> Probability:
         """Probability mass of the baseline distribution within the bounds"""
-        return self.upper_cdf - self.lower_cdf
+        return read_only_array(self.upper_cdf - self.lower_cdf)
 
     @property
     def mean(self) -> BroadcastableFloat:
-        raise NotImplementedError(
-            "Mean property is not accessible for Truncated Distribution"
-        )
+        raise UnsupportedOperationError.of("mean", self)
 
     @property
     def var(self) -> BroadcastableFloat:
-        raise NotImplementedError(
-            "Var property is not accessible for Truncated Distribution"
-        )
+        raise UnsupportedOperationError.of("var", self)
 
     def _pdf(self, x: Value) -> Density:
         inside_mask = (x >= self.bounds.lower) & (x <= self.bounds.upper)
@@ -115,16 +119,12 @@ class TruncatedDistribution(BoundedDistribution):
         return np.where(inside_mask, baseline_pdf / self.mass, 0)
 
     def _cdf(self, x: Value) -> Probability:
-        lower_cdf = self.lower_cdf
-        mass = self.upper_cdf - lower_cdf
         clipped_x = np.clip(x, self.bounds.lower, self.bounds.upper)
         baseline_cdf = self.baseline_distribution.cdf(clipped_x)
-        return np.clip((baseline_cdf - lower_cdf) / mass, 0, 1)
+        return np.clip((baseline_cdf - self.lower_cdf) / self.mass, 0, 1)
 
     def _icdf(self, x: Probability) -> Value:
-        lower_cdf = self.lower_cdf
-        mass = self.upper_cdf - lower_cdf
-        return self.baseline_distribution.icdf(lower_cdf + x * mass)
+        return self.baseline_distribution.icdf(self.lower_cdf + x * self.mass)
 
 
 class CensoredDistribution(BoundedDistribution):
@@ -132,18 +132,14 @@ class CensoredDistribution(BoundedDistribution):
 
     @property
     def mean(self) -> BroadcastableFloat:
-        raise NotImplementedError(
-            "Mean property is not accessible for Censored Distribution"
-        )
+        raise UnsupportedOperationError.of("mean", self)
 
     @property
     def var(self) -> BroadcastableFloat:
-        raise NotImplementedError(
-            "Var property is not accessible for Censored Distribution"
-        )
+        raise UnsupportedOperationError.of("var", self)
 
     def _pdf(self, x: Value) -> Density:
-        raise NotImplementedError("PDF is not accessible for Censored Distribution")
+        raise UnsupportedOperationError.of("pdf", self)
 
     def _cdf(self, x: Value) -> Probability:
         baseline_cdf = self.baseline_distribution.cdf(x)
