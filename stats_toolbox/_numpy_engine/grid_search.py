@@ -10,6 +10,7 @@ from a coincidence of shapes:
 """
 
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
 from numpy.typing import NDArray
@@ -21,7 +22,7 @@ from stats_toolbox._numpy_engine.checks import (
     check_sorted_ascending,
     check_sufficient_size,
 )
-from stats_toolbox.errors import ShapeError
+from stats_toolbox.errors import InvalidArgumentError, ShapeError
 
 
 def check_values_match_grid(values: NDArray, grid: NDArray) -> None:
@@ -47,14 +48,19 @@ class IndexSearchResults:
 
 
 def count_lower_grid_points(
-    values: NDArray[np.float64], grid: NDArray[np.float64]
+    values: NDArray[np.float64],
+    grid: NDArray[np.float64],
+    side: Literal["left", "right"] = "right",
 ) -> NDArray[np.int64]:
-    """Count the grid points lower than or equal to each value, along the first dimension.
-    The output has the shape of values."""
+    """Count the grid points lower than or equal to each value ("right") or strictly lower ("left"), along the
+    first dimension. The output has the shape of values."""
+
+    if side not in ("left", "right"):
+        raise InvalidArgumentError(f"Expected side 'left' or 'right', got {side!r}")
 
     # 1D grid shared by all values: binary search
     if grid.ndim == 1:
-        return np.searchsorted(grid, values, side="right")
+        return np.searchsorted(grid, values, side=side)
 
     n_values, n_grid = values.shape[0], grid.shape[0]
 
@@ -64,26 +70,54 @@ def count_lower_grid_points(
 
     # Few values: direct comparison with the whole grid, one slice of values at a time
     if n_values <= max(1, int(np.log2(n_grid))):
+        compare = np.less if side == "left" else np.less_equal
         return np.stack(
-            [np.count_nonzero(grid <= values_slice, axis=0) for values_slice in values]
+            [
+                np.count_nonzero(compare(grid, values_slice), axis=0)
+                for values_slice in values
+            ]
         )
 
     # Many values: sort grid and values together, and count the grid points preceding each value
-    # Stable sort with the grid placed first, so that grid points equal to a value are counted
+    # Stable sort: among equal elements, the one placed first in the concatenation comes first. The grid goes
+    # first to count the grid points equal to a value ("right"), and last not to count them ("left")
     # The grid is first broadcast to the secondary dimensions of the values, to be concatenated with them
     grid = np.broadcast_to(grid, (n_grid, *values.shape[1:]))
-    merged = np.concatenate([grid, values], axis=0)
+    if side == "right":
+        merged = np.concatenate([grid, values], axis=0)
+        values_part = slice(n_grid, None)
+    else:
+        merged = np.concatenate([values, grid], axis=0)
+        values_part = slice(None, n_values)
     order = np.argsort(merged, axis=0, kind="stable")
+    is_grid_point = (order < n_grid) if side == "right" else (order >= n_values)
     counts = np.empty(merged.shape, dtype=np.int64)
-    np.put_along_axis(counts, order, np.cumsum(order < n_grid, axis=0), axis=0)
-    return counts[n_grid:]
+    np.put_along_axis(counts, order, np.cumsum(is_grid_point, axis=0), axis=0)
+    return counts[values_part]
 
 
 def multi_dim_index_search(
-    values: NDArray[np.float64], grid: NDArray[np.float64], make_checks: bool = False
+    values: NDArray[np.float64],
+    grid: NDArray[np.float64],
+    make_checks: bool = False,
+    side: Literal["left", "right"] = "right",
+    first_segment: int | NDArray[np.int64] = 0,
+    last_segment: int | NDArray[np.int64] | None = None,
 ) -> IndexSearchResults:
     """Index of the grid segment containing each value, along the first dimension, in the shape of values.
-    Values outside the grid get the extreme segment, and are flagged in the result."""
+    Values outside the grid get the extreme segment, and are flagged in the result.
+
+    The segment k of a value is the one with x_k <= value < x_{k+1} if side is "right", and
+    x_k < value <= x_{k+1} if side is "left". The indexes are clipped to [first_segment, last_segment], the extreme
+    segments by default. Both can be arrays with one value per element of the batch, shape (m1,...,mN)
+    broadcastable to the batch of the values.
+
+    Use: with repeated points at the edges of the grid, the extreme segments can have a width of 0, e.g. [0, 0] for
+    [0, 0, 0, 1, 2]. With side "left", an interior value never falls on a segment of width 0, but the clipping of
+    values on or beyond an edge would send them to one. first_segment and last_segment then give the first and last
+    segments of non-zero width, which are used instead, also to extrapolate. They depend on the element of the
+    batch, since each grid has its own repeated points.
+    """
 
     values = np.asarray(values)
     check_values_match_grid(values, grid)
@@ -93,9 +127,12 @@ def multi_dim_index_search(
         check_sorted_ascending(grid)
         check_sufficient_size(grid, axis=0, min_size=2)
 
+    if last_segment is None:
+        last_segment = grid.shape[0] - 2
+
     # Count the number of grid points inferior to the value to get the index of the segment
-    indexes = count_lower_grid_points(values, grid) - 1
-    indexes = np.clip(indexes, 0, grid.shape[0] - 2)
+    indexes = count_lower_grid_points(values, grid, side=side) - 1
+    indexes = np.clip(indexes, first_segment, last_segment)
 
     # Save values that were outside
     outside_values = np.logical_or(values < grid[0], values > grid[-1])
