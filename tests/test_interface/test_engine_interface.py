@@ -110,6 +110,32 @@ def test_interpolator_on_1d_grids_accepts_any_shape(shape):
     assert np.shape(interpolator(_values(shape))) == shape
 
 
+# Repeated grid values: x grids sorted in non decreasing order, with nodes 0 and 1 repeated
+REPEATED_1D = np.array([0.0, 0.0, 1.0, 1.0, 2.0])  # (5,)
+REPEATED_2 = np.stack([REPEATED_1D, REPEATED_1D[::-1] * -1 + 2], axis=1)  # (5, 2)
+Y_2 = np.arange(10.0).reshape(5, 2)
+
+
+def test_interpolator_refuses_invalid_x_grids():
+    """GridError for a repeated value without left_continuous, and for a decreasing or constant grid (no segment
+    of non-zero width) with it."""
+    with pytest.raises(GridError):
+        LinearInterpolator(REPEATED_1D, Y_2[:, 0])
+    for x_grid in (np.array([3.0, 2.0, 2.0, 0.0]), np.ones(4)):
+        with pytest.raises(GridError):
+            LinearInterpolator(x_grid, np.arange(4.0), left_continuous=True)
+
+
+@pytest.mark.parametrize(
+    "x_grid", [REPEATED_1D, REPEATED_2], ids=["shared", "per_element"]
+)
+def test_interpolator_with_repeated_values_on_batched_y_grid(x_grid):
+    """Repeated values change no shape: x (n_values, 2) gives (n_values, 2), shared x grid included."""
+    interpolator = LinearInterpolator(x_grid, Y_2, left_continuous=True)
+    for shape in [(5, 2), (1, 2), (0, 2)]:
+        assert interpolator(_values(shape)).shape == shape
+
+
 # Fourier transforms
 
 

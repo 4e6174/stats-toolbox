@@ -25,6 +25,12 @@ GRID_1D = np.linspace(0.0, 10.0, 11)  # (11,)
 GRID_3 = np.stack([GRID_1D, 2 * GRID_1D, GRID_1D + 1], axis=1)  # (11, 3)
 OFFSETS = np.array([1.0, 2.0, 3.0])
 
+# Non decreasing grids with repeated values, shape (6,) and (6, 2): nodes 0, 1 and 2 are repeated
+GRID_REPEATED = np.array([0.0, 0.0, 1.0, 1.0, 2.0, 2.0])
+GRID_REPEATED_2 = np.stack(
+    [GRID_REPEATED, np.array([0.0, 1.0, 1.0, 1.0, 2.0, 3.0])], axis=1
+)
+
 
 def _values(shape):
     return np.random.default_rng(0).uniform(0.5, 9.5, size=shape)
@@ -50,25 +56,55 @@ def test_index_search_values():
     )
 
 
+@pytest.mark.parametrize("side", ["left", "right"])
 @pytest.mark.parametrize("n_values", [2, 50])
-def test_count_lower_grid_points_both_strategies(n_values):
+def test_count_lower_grid_points_both_strategies(n_values, side):
     """Both counting strategies (direct comparison and merged sort) give the brute-force count, grid points equal
-    to a value included."""
+    to a value counted for "right" and not for "left"."""
     # Few values: direct comparison, many values: merged sort. The first value of each column is a grid point
     values = _values((n_values, 3))
     values[0] = GRID_3[4]
-    expected = (GRID_3[None] <= values[:, None]).sum(axis=1)
-    np.testing.assert_array_equal(count_lower_grid_points(values, GRID_3), expected)
+    compare = np.less if side == "left" else np.less_equal
+    expected = compare(GRID_3[None], values[:, None]).sum(axis=1)
+    np.testing.assert_array_equal(
+        count_lower_grid_points(values, GRID_3, side=side), expected
+    )
 
 
+@pytest.mark.parametrize("side", ["left", "right"])
 @pytest.mark.parametrize("n_values", [2, 50])
-def test_count_lower_grid_points_broadcast_grid(n_values):
+def test_count_lower_grid_points_broadcast_grid(n_values, side):
     """A grid (n_grid, 1) is shared by the 3 columns of values (n_values, 3), with both counting strategies."""
     grid = GRID_1D[:, None]
     values = _values((n_values, 3))
     values[0] = GRID_1D[[2, 5, 7]]
-    expected = (grid[None] <= values[:, None]).sum(axis=1)
-    np.testing.assert_array_equal(count_lower_grid_points(values, grid), expected)
+    compare = np.less if side == "left" else np.less_equal
+    expected = compare(grid[None], values[:, None]).sum(axis=1)
+    np.testing.assert_array_equal(
+        count_lower_grid_points(values, grid, side=side), expected
+    )
+
+
+def test_index_search_side_and_segment_bounds():
+    """With side "left", a value on a node falls on the segment ending there. The indexes are clipped to
+    [first_segment, last_segment], one pair per element."""
+    # Nodes 0, 0, 1, 2, 2 on the first element, 0, 1, 1, 2, 3 on the second
+    grid = np.array([[0.0, 0.0, 1.0, 2.0, 2.0], [0.0, 1.0, 1.0, 2.0, 3.0]]).T
+    values = np.array([[-1.0, -1.0], [0.0, 0.0], [1.0, 1.0], [2.0, 2.0], [5.0, 5.0]])
+    results = multi_dim_index_search(
+        values,
+        grid,
+        side="left",
+        first_segment=np.array([1, 0]),
+        last_segment=np.array([2, 3]),
+    )
+    np.testing.assert_array_equal(
+        results.indexes, [[1, 0], [1, 0], [1, 0], [2, 2], [2, 3]]
+    )
+    np.testing.assert_array_equal(
+        results.outside_values,
+        [[True, True], [False, False], [False, False], [False, False], [True, True]],
+    )
 
 
 # LinearInterpolator
@@ -127,6 +163,48 @@ def test_interpolator_propagates_nan(x_grid, n_values, outside):
     res = _affine_interpolator(x_grid)(x, outside=outside, fill_value=0.0)
     assert np.isnan(res[0, 1])
     assert np.isnan(res).sum() == 1
+
+
+def test_left_continuous_interior_repetition():
+    """With x_i = ... = x_j, the interpolation is y_i at x_i, leaves from y_j just above, and is linear on the
+    other segments."""
+    interpolator = LinearInterpolator(
+        GRID_REPEATED, np.arange(6.0), left_continuous=True
+    )
+    # y = 0, 1, 2, 3, 4, 5 on the nodes 0, 0, 1, 1, 2, 2
+    x = np.array([0.5, 1.0, 1.0 + 1e-9, 1.5])
+    np.testing.assert_allclose(interpolator(x), [1.5, 2.0, 3.0, 3.5], atol=1e-8)
+
+
+def test_left_continuous_edges_repetition():
+    """A repeated minimum gives y_j, a repeated maximum the first occurrence, and both extrapolate on the extreme
+    segments of non-zero width, so the extrapolation is finite."""
+    x_grid = np.array([0.0, 0.0, 1.0, 2.0, 2.0])
+    y_grid = np.array([0.0, 1.0, 2.0, 3.0, 4.0])
+    interpolator = LinearInterpolator(x_grid, y_grid, left_continuous=True)
+    # Slope 1 on [0, 1] and [1, 2], from (0, 1) on the left and from (1, 2) on the right
+    x = np.array([-1.0, 0.0, 2.0, 3.0])
+    np.testing.assert_allclose(interpolator(x), [0.0, 1.0, 3.0, 4.0])
+    # Outside modes: the extreme values are the ones of the edges
+    np.testing.assert_allclose(interpolator(x, outside="clip"), [1.0, 1.0, 3.0, 3.0])
+    np.testing.assert_array_equal(
+        interpolator(x, outside="fill", fill_value=-9.0), [-9.0, 1.0, 3.0, -9.0]
+    )
+
+
+@pytest.mark.parametrize("n_values", [2, 50])
+def test_left_continuous_per_element_repetitions(n_values):
+    """Elements with their own repeated points interpolate as they would alone: the segments of non-zero width
+    used at the edges are found for each element."""
+    y_grid = np.stack([np.arange(6.0), np.sin(np.arange(6.0))], axis=1)
+    x = np.random.default_rng(0).uniform(-1.0, 4.0, size=(n_values, 2))
+    x[0] = [0.0, 3.0]
+    together = LinearInterpolator(GRID_REPEATED_2, y_grid, left_continuous=True)(x)
+    for j in range(2):
+        alone = LinearInterpolator(
+            GRID_REPEATED_2[:, j], y_grid[:, j], left_continuous=True
+        )(x[:, j])
+        np.testing.assert_array_equal(together[:, j], alone)
 
 
 # Fourier transforms, checked on normal distributions. The grid [-20, 20) with step 0.1 covers
