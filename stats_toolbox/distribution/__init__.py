@@ -1,8 +1,6 @@
+from stats_toolbox.distribution.approx import LinearApproxDistribution
 from stats_toolbox.distribution.core import Distribution, as_grid_points
-from stats_toolbox.distribution.non_parametric import (
-    KDEDistribution,
-    LinearApproxDistribution,
-)
+from stats_toolbox.distribution.non_parametric import KDEDistribution
 from stats_toolbox.distribution.parametric import (
     Beta,
     Exponential,

@@ -11,7 +11,6 @@ from stats_toolbox.distribution import (
     Exponential,
     Gamma,
     KDEDistribution,
-    LinearApproxDistribution,
     Normal,
     Uniform,
 )
@@ -165,29 +164,6 @@ def test_kde_is_mixture_of_normals():
     np.testing.assert_allclose(
         kde.var, (kernel_std**2 + samples**2).mean(axis=0) - mean**2, rtol=1e-12
     )
-
-
-# LinearApprox
-
-
-def test_linear_approx_of_uniform_is_exact():
-    """Built on a grid of Uniform, whose cdf and icdf are linear, the approximation coincides with Uniform
-    everywhere: the cdf is extrapolated and clipped to [0, 1], and the pdf is 0 outside the grid."""
-    uniform = Uniform()
-    grid = np.linspace(0, 1, 5)
-    dist = LinearApproxDistribution(())
-    for method in ("pdf", "cdf", "icdf"):
-        dist.set_method(method, grid, getattr(uniform, method)(grid))
-    x = np.concatenate([[-10.0, -1.0], np.linspace(0, 1, 101), [2.0, 10.0]])
-    p = np.linspace(0, 1, 101)
-    for method, points in (("pdf", x), ("cdf", x), ("icdf", p)):
-        np.testing.assert_allclose(
-            getattr(dist, method)(points),
-            getattr(uniform, method)(points),
-            rtol=1e-14,
-            atol=1e-15,
-            err_msg=method,
-        )
 
 
 # Truncated

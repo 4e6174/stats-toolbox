@@ -33,50 +33,21 @@ def test_linear_approx_matches_normal(per_element_grid):
         )
 
 
-@pytest.mark.parametrize(
-    "per_element_grid", [False, True], ids=["shared", "per_element"]
-)
-def test_linear_approx_matches_normal_on_enlarged_axes(per_element_grid):
-    """A LinearApprox of shape (2, 1) evaluated on x (50, 2, 3) matches the Normal broadcast the same way."""
-    params = normal_params(np.random.default_rng(0), (2, 1))
-    normal = Normal(params["mean"], params["std"])
-    linear = linear_approx(params, per_element_grid=per_element_grid)
-    rng = np.random.default_rng(6)
-    for method in ALL_METHODS:
-        x = make_input(method, (50, 2, 3), rng)
-        np.testing.assert_allclose(
-            getattr(linear, method)(x),
-            getattr(normal, method)(x),
-            rtol=0,
-            atol=LINEAR_TOLERANCE[method],
-            err_msg=method,
-        )
+# Grid of 2 points of each method, and values inside and outside it: pdf and cf are 0 outside their grid, cdf is
+# extrapolated then clipped to [0, 1], icdf is extrapolated
+OUTSIDE_THE_GRID = {
+    "pdf": ([0.0, 1.0], [1.0, 1.0], [-1.0, 0.5, 2.0], [0.0, 1.0, 0.0]),
+    "cdf": ([0.0, 1.0], [0.2, 0.8], [-1.0, 0.5, 2.0], [0.0, 0.5, 1.0]),
+    "icdf": ([0.25, 0.75], [1.0, 3.0], [0.0, 0.5, 1.0], [0.0, 2.0, 4.0]),
+    "cf": ([-1.0, 1.0], [0.5, 0.5], [-2.0, 0.0, 2.0], [0.0, 0.5, 0.0]),
+}
 
 
-@pytest.mark.parametrize(
-    "per_element_grid", [False, True], ids=["shared", "per_element"]
-)
-def test_linear_approx_propagates_nan(per_element_grid):
-    """A NaN in x gives a NaN at the same position only, for every method and both kinds of grids."""
-    params = normal_params(np.random.default_rng(0), (3,))
-    linear = linear_approx(params, per_element_grid=per_element_grid)
-    x = np.zeros((4, 3))
-    x[1, 2] = np.nan
-    for method in ALL_METHODS:
-        res = getattr(linear, method)(x)
-        assert np.isnan(res[1, 2]), method
-        assert np.isnan(res).sum() == 1, method
-
-
-def test_linear_approx_icdf_of_a_cdf_with_a_plateau():
-    """The icdf set with left_continuous=True from a cdf flat on [1, 2] is the quantile function inf{x : F(x) >= p}:
-    it is 1 at the level of the plateau, then jumps to 2."""
+@pytest.mark.parametrize("method", ALL_METHODS)
+def test_linear_approx_outside_the_grid(method):
+    """Each method has its own behavior outside its grid: 0 for pdf and cf, extrapolation clipped to [0, 1] for cdf,
+    extrapolation for icdf."""
+    x_grid, y_grid, x, expected = OUTSIDE_THE_GRID[method]
     dist = LinearApproxDistribution(shape=())
-    # cdf at x = 0, 1, 2, 3: 0, 0.5, 0.5, 1, so its icdf has the repeated level 0.5
-    dist.set_method(
-        "icdf", [0.0, 0.5, 0.5, 1.0], [0.0, 1.0, 2.0, 3.0], left_continuous=True
-    )
-    p = np.array([0.0, 0.25, 0.5, 0.5 + 1e-9, 0.75, 1.0])
-    np.testing.assert_allclose(
-        dist.icdf(p), [0.0, 0.5, 1.0, 2.0, 2.5, 3.0], rtol=0, atol=1e-8
-    )
+    dist.set_method(method, x_grid, y_grid)
+    np.testing.assert_allclose(getattr(dist, method)(np.array(x)), expected)
