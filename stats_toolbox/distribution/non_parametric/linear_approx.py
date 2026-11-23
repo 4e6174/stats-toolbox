@@ -78,15 +78,19 @@ class LinearApproxDistribution(Distribution):
         method: Literal["pdf", "cdf", "icdf", "cf"],
         x_grid: Value | Probability | Frequency,
         y_grid: Value | Density | Probability | CharacteristicValue,
+        left_continuous: bool = False,
     ):
         """Set a method from its values on a grid.
 
         Args:
             method (Literal["pdf", "cdf", "icdf", "cf"]): Method to set.
-            x_grid (Value | Probability | Frequency): Arguments of the method, strictly increasing along axis 0.
-                Shape (n_grid,) shared by all elements, or (n_grid, *shape).
+            x_grid (Value | Probability | Frequency): Arguments of the method, strictly increasing along axis 0, or
+                non decreasing if left_continuous. Shape (n_grid,) shared by all elements, or (n_grid, *shape).
             y_grid (Value | Density | Probability | CharacteristicValue): Values of the method on x_grid.
                 Shape (n_grid, *shape).
+            left_continuous (bool): Allow repeated values in x_grid, each one a vertical jump of the method where it
+                takes the first value of the repeated points (left continuity). Typically the icdf of a cdf with
+                plateaus. See docs/linear_interpolation.md.
         """
         x_grid = np.asarray(x_grid, dtype=np.float64)
         y_grid = np.asarray(
@@ -96,13 +100,21 @@ class LinearApproxDistribution(Distribution):
 
         match method:
             case "pdf":
-                self.pdf_approx = LinearInterpolator(x_grid, y_grid)
+                self.pdf_approx = LinearInterpolator(
+                    x_grid, y_grid, left_continuous=left_continuous
+                )
             case "cdf":
-                self.cdf_approx = LinearInterpolator(x_grid, y_grid)
+                self.cdf_approx = LinearInterpolator(
+                    x_grid, y_grid, left_continuous=left_continuous
+                )
             case "icdf":
-                self.icdf_approx = LinearInterpolator(x_grid, y_grid)
+                self.icdf_approx = LinearInterpolator(
+                    x_grid, y_grid, left_continuous=left_continuous
+                )
             case "cf":
-                self.cf_approx = LinearInterpolator(x_grid, y_grid)
+                self.cf_approx = LinearInterpolator(
+                    x_grid, y_grid, left_continuous=left_continuous
+                )
             case _:
                 raise InvalidArgumentError(f"Unknown method {method!r}")
 

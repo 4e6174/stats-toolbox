@@ -83,4 +83,5 @@ total.cdf(5.0)  # P(X + Y <= 5)
 
 - [Working with distribution shapes](docs/broadcasting.md): the broadcasting rule, recipes and good practices
 - [Sums of independent variables](docs/convolution.md): choice of the grid, accuracy, advanced API on arrays
+- [Piecewise linear interpolation](docs/linear_interpolation.md): grids, exactness, repeated values for icdfs, shapes
 - [Tests](docs/tests.md): organization of the tests, and what to write when adding a distribution
