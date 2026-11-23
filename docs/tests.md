@@ -16,8 +16,8 @@ Each folder answers one question:
 
 | Folder | Question | Content |
 |---|---|---|
-| `test_interface/` | Do the objects respect their interface: shapes, types, errors, inputs accepted? | `test_distribution_broadcasting.py`: broadcasting rule of the distributions (see [broadcasting.md](broadcasting.md)), bounds enlarging the shape. `test_distribution_interface.py`: output types, parameters and setters, mean and var, sampling, handling of the input. `test_engine_interface.py`: shapes accepted and refused by the internal numpy engine, shape checks. `test_convolution_interface.py`: shape of the result of `convolve`, per-element grids, errors. `test_convolution_arrays_interface.py`: exports of `convolution.arrays`, summed axis, alignment of the grid batch |
-| `test_numerical_computations/` | Are the values right, against a reference? | Values of the internal numpy engine (search, interpolation, Fourier, integration), of `convolve` and `convolution.arrays` against sums known in closed form, accuracy of LinearApprox against the Normal it discretizes, and its behavior outside its grids |
+| `test_interface/` | Do the objects respect their interface: shapes, types, errors, inputs accepted? | `test_distribution_broadcasting.py`: broadcasting rule of the distributions (see [broadcasting.md](broadcasting.md)), bounds enlarging the shape. `test_distribution_interface.py`: output types, parameters and setters, mean and var, sampling, handling of the input. `test_engine_interface.py`: shapes accepted and refused by the internal numpy engine, shape checks. `test_convolution_interface.py`: shape of the result of `convolve`, per-element grids, errors. `test_auto_grid_interface.py`: shape and errors of `auto_grid` and of its extent. `test_convolution_arrays_interface.py`: exports of `convolution.arrays`, summed axis, alignment of the grid batch |
+| `test_numerical_computations/` | Are the values right, against a reference? | Values of the internal numpy engine (search, interpolation, Fourier, integration), of `convolve`, `auto_grid` and `convolution.arrays` against sums known in closed form, accuracy of LinearApprox against the Normal it discretizes, and its behavior outside its grids |
 | `test_math/` | Are the methods consistent with each other, and does each distribution satisfy its defining identities? | `test_distribution_global_consistency.py`: global consistency, properties shared by all distributions, one class per method. `test_distribution_specific_properties.py`: one or two identities per distribution |
 | `test_docs.py` | Does the documentation run? | Runs the `python` blocks of `README.md` and `docs/*.md`, in order, in one namespace per file. A block opened with `` ```python notest `` is skipped |
 
@@ -77,13 +77,13 @@ Add it only if it holds for every distribution providing these methods. If its t
 |---|---|---|
 | `stats_toolbox._numpy_engine` | `test_numerical_computations/test_engine_computations.py` | `test_interface/test_engine_interface.py` |
 | `stats_toolbox.convolution.arrays` | `test_numerical_computations/test_convolution_arrays_computations.py` | `test_interface/test_convolution_arrays_interface.py` |
-| `stats_toolbox.convolution` | `test_numerical_computations/test_convolution_computations.py` | `test_interface/test_convolution_interface.py` |
+| `stats_toolbox.convolution` | `test_numerical_computations/test_convolution_computations.py`, `test_auto_grid_computations.py` | `test_interface/test_convolution_interface.py`, `test_auto_grid_interface.py` |
 
 Test the values on inputs whose result is known exactly: affine functions, normal distributions, sums of normals or of gammas of same scale. Compare the results of `convolve` at the grid points, where they do not depend on the linear interpolation of the result.
 
 The engine is internal: its tests import its modules directly. The tests of `convolution` import the public paths.
 
-`convolve` returns a `LinearApproxDistribution`, whose interface and consistency are tested through the catalog: its results are not added to it. Their values are compared to closed forms instead, which also checks that pdf, cdf, cf and moments are consistent with each other.
+`convolve` returns a `LinearApproxDistribution`, whose interface and consistency are tested through the catalog, with two cases (`convolved_auto_grid`, on the grid of `auto_grid`, and `convolved_fine_grid`, on a manual grid fine enough for the interpolation) to check that its choices are consistent. The values of its results are compared to closed forms, which also checks that pdf, cdf, cf and moments are consistent with each other.
 
 ## 6. Conventions
 

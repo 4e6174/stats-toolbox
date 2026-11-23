@@ -185,13 +185,15 @@ class TestSampling:
         dist = built.dist
         samples = dist.sample(n, rng=0)
         std = np.sqrt(dist.var)
+        bias = built.case.precision.sample_moments_atol
         np.testing.assert_array_less(
-            np.abs(samples.mean(axis=0) - dist.mean), 5 * std / np.sqrt(n)
+            np.abs(samples.mean(axis=0) - dist.mean), 5 * std / np.sqrt(n) + bias
         )
         # Standard error of the empirical variance, with a kurtosis of at most 9 (Exponential).
         # Gamma has a kurtosis 3 + 6 / alpha <= 6 for alpha >= 2, and Beta a lower one for alpha, beta >= 2
         np.testing.assert_array_less(
-            np.abs(samples.var(axis=0) - dist.var), 5 * dist.var * np.sqrt(8 / n)
+            np.abs(samples.var(axis=0) - dist.var),
+            5 * dist.var * np.sqrt(8 / n) + bias,
         )
 
     # Cases without mass included: the cases enlarged by their bounds or weights are the most exposed to correlated

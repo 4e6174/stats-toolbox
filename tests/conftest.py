@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pytest
 
+from stats_toolbox.convolution import FourierGrid, auto_grid, convolve
 from stats_toolbox.distribution import (
     Beta,
     Distribution,
@@ -48,6 +49,8 @@ class Precision:
     icdf_of_cdf_atol: float = 1e-10
     # cf(0) against 1, exact by default
     cf_at_zero_atol: float = 0.0
+    # Moments of a large sample against mean and var, added to the 5 standard errors: bias of approximated moments
+    sample_moments_atol: float = 0.0
     # Probabilities at which the icdf is tested, narrower when the tails are coarsely approximated
     p_range: tuple[float, float] = (0.001, 0.999)
 
@@ -218,6 +221,43 @@ CASES = [
             icdf_of_cdf_atol=2e-2,
             p_range=(0.01, 0.99),
         ),
+    ),
+    # Sum of a Normal and an Exponential, on the grid of auto_grid: dx ~ 0.55 for std 1, chosen so that the
+    # characteristic functions vanish at the Nyquist frequency, not to interpolate the pdf accurately. The linear
+    # interpolation between the nodes gives, measured: 0.08 on the derivative of the cdf (staircase), 0.08 on the
+    # integrals of the pdf (moments, cf), 0.011 on the empirical moments. Shape () only: auto_grid takes a common n
+    # for a batch, larger than the one of an element on its own, so the grids differ from the isolated elements
+    # (batches of convolve are tested in test_convolution_interface.py)
+    Case(
+        name="convolved_auto_grid",
+        factory=lambda p: convolve(
+            dists := [Normal(p["mean"], p["std"]), Exponential(1.0)], auto_grid(dists)
+        ),
+        make_params=normal_params,
+        methods=ALL_METHODS,
+        moments=True,
+        shapes=[()],
+        mass=(-15.0, 40.0),
+        precision=Precision(
+            integral_atol=1e-1,
+            derivative_atol=1e-1,
+            sample_moments_atol=2e-2,
+        ),
+    ),
+    # Same sum, on a manual grid fine enough for the interpolation (dx = 0.02), shared by all the elements, so that
+    # the batched elements match the ones built on their own
+    Case(
+        name="convolved_fine_grid",
+        factory=lambda p: convolve(
+            [Normal(p["mean"], p["std"]), Exponential(1.0)],
+            FourierGrid(-20.0, 0.02, 4096),
+        ),
+        make_params=normal_params,
+        methods=ALL_METHODS,
+        moments=True,
+        mass=(-15.0, 40.0),
+        # Measured: 3.4e-3 on the derivative of the cdf (staircase), 1.5e-3 on the cf from the integral of the pdf
+        precision=Precision(derivative_atol=1e-2, integral_atol=3e-3),
     ),
     Case(
         name="truncated_normal",

@@ -50,6 +50,21 @@ To sum several distributions, pass them all at once rather than convolving the r
 
 ## 3. Choosing the grid
 
+`auto_grid` chooses it for you, with the same `via` as `convolve`:
+
+```python
+from stats_toolbox.convolution import auto_grid
+
+laws = [Normal(mean=2.0, std=1.0), Exponential(mean=1.5)]
+automatic = convolve(laws, auto_grid(laws))
+```
+
+It covers the union of two intervals: the quantiles of the inputs (the mass of the sum outside is at most `tail_mass`) and `n_std` standard deviations around the mean, each used when the inputs provide `icdf`, or `mean` and `var`. With `via="pdf"`, it also covers each input. Its step `dx = π / t_max` is the one beyond which the characteristic functions are below `cf_tol`: their product with `via="cf"`, the largest of them with `via="pdf"`. An input without characteristic function (`Beta`) is handled by halving the step until the transform of its sampled density is below `cf_tol` on the last quarter of the frequencies. The number of points is a power of 2.
+
+For a batch, `x0` and `dx` are chosen per element, and `n` is common: the largest. The grid of an element then differs from the one it would get on its own.
+
+`auto_grid` makes the sum exact at the grid points, not the interpolation between them: `dx` can be of the order of the standard deviation. Refine the grid by hand when the values between its points matter. A `GridError` is raised when the grid exceeds `max_n` points: the probable causes are an atom, or a `cf_tol` too small, and the grid is then built manually as below. The rest of this section describes the conditions it satisfies.
+
 `FourierGrid(x0, dx, n)` holds the `n` points `x0 + dx * k`. The computation is exact for a periodic function of period `n * dx`, so the grid must satisfy two conditions:
 
 1. **It covers the support of the sum**, and of each density with `via="pdf"`. The mass outside `[x0, x0 + n * dx)` wraps around from one edge to the other. Take `x0` below the lower end of the support of the sum, and `n * dx` larger than its width, with a few standard deviations of margin on each side.

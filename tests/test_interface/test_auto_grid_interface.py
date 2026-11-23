@@ -5,8 +5,15 @@ Interface of auto_grid: shape of the extent computed per element, errors.
 import numpy as np
 import pytest
 
+from stats_toolbox.convolution import auto_grid
 from stats_toolbox.convolution.auto_grid import grid_extent
-from stats_toolbox.distribution import KDEDistribution, LinearApproxDistribution, Normal
+from stats_toolbox.distribution import (
+    Beta,
+    Exponential,
+    KDEDistribution,
+    LinearApproxDistribution,
+    Normal,
+)
 from stats_toolbox.errors import (
     BroadcastError,
     GridError,
@@ -69,3 +76,27 @@ def test_one_criterion_is_enough():
     kde = KDEDistribution(np.random.default_rng(0).uniform(size=50), 0.1)
     lo, hi = grid_extent([kde], **ARGS)
     assert lo < kde.mean < hi
+
+
+def test_auto_grid_shape_matches_the_inputs():
+    """The grid carries the batch of the inputs when their scales differ."""
+    grid = auto_grid(
+        [Normal(np.zeros((3, 1)), [[1.0], [2.0], [3.0]]), Normal(np.zeros(4), 1.0)]
+    )
+    assert grid.batch_shape == (3, 4)
+
+
+@pytest.mark.parametrize(
+    "dists, kwargs, error, match",
+    [
+        ([Normal(0.0, 1.0)], {"cf_tol": 0.0}, InvalidArgumentError, "cf_tol"),
+        ([Normal(0.0, 1.0)], {"max_n": 1}, InvalidArgumentError, "max_n"),
+        ([Beta(2.0, 2.0)], {}, UnsupportedOperationError, "via='pdf'"),
+        ([Exponential(1.0)], {"max_n": 8}, GridError, "max_n"),
+    ],
+    ids=["cf_tol", "max_n_invalid", "missing_cf", "too_many_points"],
+)
+def test_auto_grid_refuses(dists, kwargs, error, match):
+    """An invalid tolerance, an input without cf with via="cf", and a grid beyond max_n raise, with a hint."""
+    with pytest.raises(error, match=match):
+        auto_grid(dists, **kwargs)

@@ -7,6 +7,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from stats_toolbox._numpy_engine.checks import broadcast_with_shape
+from stats_toolbox.convolution.arrays import FourierGrid, fourier_transform
 from stats_toolbox.distribution.core import Distribution
 from stats_toolbox.errors import (
     GridError,
@@ -16,6 +17,88 @@ from stats_toolbox.errors import (
 from stats_toolbox.typing import Shape
 
 Interval = tuple[NDArray, NDArray]
+
+# Points of the interval [t, 2t] where the characteristic functions are evaluated to find the cutoff frequency
+N_CUTOFF_POINTS = 64
+
+# Fraction of the frequencies, from the Nyquist frequency, where the transform of a sampled density is checked
+CHECKED_FREQUENCIES = 0.25
+
+# Initial step of the search by sampling the densities, in standard deviations
+INITIAL_STEP_STD = 1 / 20
+
+
+def auto_grid(
+    dists: Sequence[Distribution],
+    via: Literal["cf", "pdf"] = "cf",
+    *,
+    n_std: float = 5.0,
+    tail_mass: float = 1e-8,
+    cf_tol: float = 1e-4,
+    max_n: int = 2**20,
+) -> FourierGrid:
+    """Grid of the convolution of distributions, computed from their quantiles, moments and characteristic functions.
+
+    Use it with the same via as convolve: convolve(dists, auto_grid(dists)). The grid has one x0 and dx per element
+    of the result when they differ, and a power of 2 of points common to all.
+
+    The grid covers the interval of grid_extent. Its step is pi / t_max, where t_max is a frequency beyond which the
+    characteristic functions are below cf_tol: their product with via="cf", and the largest of them with
+    via="pdf", since each sampled density folds its own spectrum. Inputs without a characteristic function (via="pdf"
+    only) are handled by halving the step until the Fourier transform of their sampled density is below cf_tol on
+    the last quarter of the frequencies.
+
+    Args:
+        dists (Sequence[Distribution]): Distributions to sum, at least one.
+        via (Literal["cf", "pdf"]): Route of the convolution the grid is meant for.
+        n_std (float): Half-width of the interval of the moments, in standard deviations.
+        tail_mass (float): Mass allowed outside the interval of the quantiles.
+        cf_tol (float): Level below which the characteristic functions are considered to vanish.
+        max_n (int): Maximum number of points.
+
+    Returns:
+        FourierGrid: Grid for convolve.
+
+    Raises:
+        UnsupportedOperationError: If the extent cannot be chosen (no icdf, nor mean and var), or an input has no
+            characteristic function with via="cf".
+        GridError: If the interval is empty or not finite, or if the grid would exceed max_n points. The cause is
+            then probably an atom, or a cf_tol too small: build the grid manually.
+    """
+    dists = tuple(dists)
+    if not cf_tol > 0:
+        raise InvalidArgumentError(f"cf_tol must be strictly positive, got {cf_tol}")
+    if max_n < 2:
+        raise InvalidArgumentError(f"max_n must be at least 2, got {max_n}")
+    lo, hi = grid_extent(dists, via, n_std, tail_mass)
+
+    with_cf = [dist for dist in dists if _provides_cf(dist)]
+    without_cf = [dist for dist in dists if not _provides_cf(dist)]
+    if without_cf and via == "cf":
+        raise UnsupportedOperationError(
+            f"The characteristic function is not available for {type(without_cf[0]).__name__}: "
+            "use via='pdf'"
+        )
+
+    steps = []
+    if with_cf:
+        std = _std_of_sum(dists, lo.shape)
+        t_max = _cutoff_frequency(with_cf, via, lo, hi, std, cf_tol, max_n)
+        steps.append(np.pi / t_max)
+    if without_cf:
+        steps.append(
+            _sampled_density_step(without_cf, lo, hi, n_std, tail_mass, cf_tol, max_n)
+        )
+    dx = np.min(steps, axis=0)
+
+    n = _n_points(hi - lo, dx)
+    if n > max_n:
+        raise GridError(
+            f"The grid would need {n} points, above max_n={max_n}: the cause is probably an atom, or a cf_tol "
+            "too small. Build the FourierGrid manually"
+        )
+    x0 = (lo + hi) / 2 - n * dx / 2
+    return FourierGrid(_scalar_if_uniform(x0), _scalar_if_uniform(dx), n)
 
 
 def grid_extent(
@@ -122,3 +205,117 @@ def _moments_interval(
         return None
     half_width = n_std * np.sqrt(var)
     return mean - half_width, mean + half_width
+
+
+def _provides_cf(dist: Distribution) -> bool:
+    try:
+        dist.cf(0.0)
+    except UnsupportedOperationError:
+        return False
+    return True
+
+
+def _std_of_sum(dists: tuple[Distribution, ...], shape: Shape) -> NDArray | None:
+    """Standard deviation of the sum, None if an input has no var."""
+    try:
+        var = np.sum([np.broadcast_to(dist.var, shape) for dist in dists], axis=0)
+    except UnsupportedOperationError:
+        return None
+    return np.sqrt(var)
+
+
+def _cutoff_frequency(
+    dists: list[Distribution],
+    via: Literal["cf", "pdf"],
+    lo: NDArray,
+    hi: NDArray,
+    std: NDArray | None,
+    cf_tol: float,
+    max_n: int,
+) -> NDArray:
+    """Frequency t, per element, beyond which the characteristic functions are below cf_tol.
+
+    Starts from 1 / std (2 pi / (hi - lo) without it), and doubles t while the maximum on [t, 2t] exceeds cf_tol.
+    The search stops at the frequency where the grid exceeds max_n points: auto_grid then raises.
+    """
+    width = hi - lo
+    t = 2 * np.pi / width
+    if std is not None:
+        t = np.where(std > 0, 1 / np.where(std > 0, std, 1.0), t)
+    t_cap = 2 * np.pi * max_n / width
+    levels = np.linspace(1.0, 2.0, N_CUTOFF_POINTS).reshape(
+        (N_CUTOFF_POINTS,) + (1,) * t.ndim
+    )
+    combine = np.prod if via == "cf" else np.max
+    while True:
+        points = t * levels
+        modulus = combine([np.abs(dist.cf(points)) for dist in dists], axis=0)
+        exceeds = (modulus.max(axis=0) > cf_tol) & (t < t_cap)
+        if not exceeds.any():
+            return t
+        t = np.where(exceeds, 2 * t, t)
+
+
+def _sampled_density_step(
+    dists: list[Distribution],
+    lo: NDArray,
+    hi: NDArray,
+    n_std: float,
+    tail_mass: float,
+    cf_tol: float,
+    max_n: int,
+) -> NDArray:
+    """Step dx, per element, at which the transform of the sampled densities of dists is below cf_tol.
+
+    Starts from dx = std / 20, and halves dx where the transform exceeds cf_tol on the last quarter of the
+    frequencies. The search stops when the grid exceeds max_n points: auto_grid then raises.
+    """
+    shape = lo.shape
+    dx = np.min([_scale(dist, lo, hi, n_std, tail_mass) for dist in dists], axis=0)
+    dx = dx * INITIAL_STEP_STD
+    while True:
+        n = _n_points(hi - lo, dx)
+        if n > max_n:
+            return dx
+        grid = FourierGrid((lo + hi) / 2 - n * dx / 2, dx, n)
+        checked = np.abs(np.fft.fftfreq(n)) >= 0.5 * (1 - CHECKED_FREQUENCIES)
+        worst = np.max(
+            [
+                np.abs(
+                    fourier_transform(
+                        np.broadcast_to(dist.pdf(grid.x), (n, *shape)), grid
+                    )[checked]
+                ).max(axis=0)
+                for dist in dists
+            ],
+            axis=0,
+        )
+        too_coarse = worst > cf_tol
+        if not too_coarse.any():
+            return dx
+        dx = np.where(too_coarse, dx / 2, dx)
+
+
+def _scale(
+    dist: Distribution, lo: NDArray, hi: NDArray, n_std: float, tail_mass: float
+) -> NDArray:
+    """Standard deviation of dist, or when it has none the width of its interval over 2 n_std."""
+    std = _std_of_sum((dist,), lo.shape)
+    if std is not None:
+        return std
+    interval = _sum_interval((dist,), lo.shape, n_std, tail_mass)
+    width = hi - lo if interval is None else interval[1] - interval[0]
+    return width / (2 * n_std)
+
+
+def _n_points(width: NDArray, dx: NDArray) -> int:
+    """Smallest power of 2, at least 2, of points to cover width at step dx on every element."""
+    n = np.max(np.ceil(width / dx))
+    if not np.isfinite(n):
+        raise GridError("The number of points of the grid is not finite")
+    return 1 << (max(int(n), 2) - 1).bit_length()
+
+
+def _scalar_if_uniform(a: NDArray) -> float | NDArray:
+    """a as a scalar when it takes the same value on every element."""
+    return float(a.flat[0]) if np.all(a == a.flat[0]) else a
