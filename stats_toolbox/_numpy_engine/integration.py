@@ -10,6 +10,7 @@ axes. The grid x has shape (n,), shared by all elements of y, or the shape of y.
 import numpy as np
 from numpy.typing import NDArray
 
+from stats_toolbox._numpy_engine.utils import append_unit_axes
 from stats_toolbox.errors import GridError
 
 
@@ -24,7 +25,7 @@ def cumulative_trapezoid(y: NDArray, x: NDArray) -> NDArray:
         NDArray: Integrals, 0 at the first grid point. Shape of y.
     """
     dx = np.diff(x, axis=0)
-    dx = dx.reshape(dx.shape + (1,) * (y.ndim - x.ndim))
+    dx = append_unit_axes(dx, y.ndim - x.ndim)
     steps = (y[1:] + y[:-1]) / 2 * dx
     return np.concatenate([np.zeros_like(y[:1]), np.cumsum(steps, axis=0)], axis=0)
 

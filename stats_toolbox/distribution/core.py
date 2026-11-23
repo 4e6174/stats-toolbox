@@ -4,7 +4,11 @@ from collections.abc import Callable
 import numpy as np
 from numpy.typing import NDArray
 
-from stats_toolbox._numpy_engine.checks import broadcast_with_shape, check_shapes
+from stats_toolbox._numpy_engine.checks import (
+    broadcast_with_shape,
+    check_shapes,
+)
+from stats_toolbox._numpy_engine.utils import append_unit_axes
 from stats_toolbox.errors import UnsupportedOperationError
 from stats_toolbox.typing import (
     BroadcastableFloat,
@@ -164,5 +168,4 @@ def as_grid_points(x: Value, dist: Distribution) -> NDArray:
         NDArray: View of x with len(dist.shape) unit axes on the right. For example,
             dist.cf(as_grid_points(t, dist)) has shape (*t.shape, *dist.shape).
     """
-    x = np.asarray(x)
-    return x.reshape(x.shape + (1,) * len(dist.shape))
+    return append_unit_axes(np.asarray(x), len(dist.shape))
