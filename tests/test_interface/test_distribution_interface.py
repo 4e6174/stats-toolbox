@@ -14,6 +14,7 @@ from stats_toolbox.distribution import (
 )
 from stats_toolbox.distribution.parametric.core import Parameters
 from stats_toolbox.errors import (
+    GridError,
     InvalidArgumentError,
     ShapeError,
     UnsupportedOperationError,
@@ -115,12 +116,17 @@ def test_linear_approx_properties_are_broadcast():
 
 
 def test_linear_approx_set_method_accepts_lists():
-    """set_method converts list grids, to complex128 for cf, and refuses an unknown method."""
+    """set_method converts list grids, to complex128 for cf, forwards left_continuous to accept repeated values,
+    and refuses an unknown method."""
     dist = LinearApproxDistribution((2,))
     dist.set_method("cdf", [0, 1, 2], [[0, 0], [0.5, 0.2], [1, 1]])
     dist.set_method("cf", [-1, 0, 1], [[0.5, 0.5], [1, 1], [0.5, 0.5]])
     assert dist.cdf(0.5).shape == (2,)
     assert dist.cf(0.5).dtype == np.complex128
+    repeated = ([0.0, 0.5, 0.5, 1.0], [[0, 0], [1, 1], [2, 2], [3, 3]])
+    with pytest.raises(GridError):
+        dist.set_method("icdf", *repeated)
+    dist.set_method("icdf", *repeated, left_continuous=True)
     with pytest.raises(InvalidArgumentError, match="Unknown method"):
         dist.set_method("sf", [0, 1], [[0, 0], [1, 1]])
 

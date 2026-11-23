@@ -16,8 +16,8 @@ from stats_toolbox.convolution.arrays import (
     fourier_transform,
     inverse_fourier_transform,
 )
+from stats_toolbox.distribution.approx import LinearApproxDistribution
 from stats_toolbox.distribution.core import Distribution
-from stats_toolbox.distribution.non_parametric import LinearApproxDistribution
 from stats_toolbox.errors import (
     GridError,
     InvalidArgumentError,

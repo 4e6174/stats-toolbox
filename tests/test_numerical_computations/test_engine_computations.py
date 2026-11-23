@@ -32,7 +32,8 @@ GRID_REPEATED_2 = np.stack(
 )
 
 
-def _values(shape):
+def values(shape):
+    """Values inside the grids, drawn from a seeded generator"""
     return np.random.default_rng(0).uniform(0.5, 9.5, size=shape)
 
 
@@ -46,7 +47,7 @@ def _affine_interpolator(x_grid):
 # Search tools
 
 
-def test_index_search_values():
+def test_index_searchvalues():
     """Each value gets the index of its segment in its own column, and values beyond the grid are flagged outside."""
     values = np.array([[2.3, 4.5, 1.5], [1.7, 3.4, 11.5]])
     results = multi_dim_index_search(values, GRID_3)
@@ -58,31 +59,19 @@ def test_index_search_values():
 
 @pytest.mark.parametrize("side", ["left", "right"])
 @pytest.mark.parametrize("n_values", [2, 50])
-def test_count_lower_grid_points_both_strategies(n_values, side):
-    """Both counting strategies (direct comparison and merged sort) give the brute-force count, grid points equal
-    to a value counted for "right" and not for "left"."""
+@pytest.mark.parametrize(
+    "grid", [GRID_3, GRID_1D[:, None]], ids=["per_element", "broadcast"]
+)
+def test_count_lower_grid_points(grid, n_values, side):
+    """Both counting strategies (direct comparison and merged sort) give the brute-force count, on a grid per
+    element or a grid (n_grid, 1) shared by the 3 columns. Grid points equal to a value are counted for "right" and
+    not for "left"."""
     # Few values: direct comparison, many values: merged sort. The first value of each column is a grid point
-    values = _values((n_values, 3))
-    values[0] = GRID_3[4]
+    x = values((n_values, 3))
+    x[0] = grid[4]
     compare = np.less if side == "left" else np.less_equal
-    expected = compare(GRID_3[None], values[:, None]).sum(axis=1)
-    np.testing.assert_array_equal(
-        count_lower_grid_points(values, GRID_3, side=side), expected
-    )
-
-
-@pytest.mark.parametrize("side", ["left", "right"])
-@pytest.mark.parametrize("n_values", [2, 50])
-def test_count_lower_grid_points_broadcast_grid(n_values, side):
-    """A grid (n_grid, 1) is shared by the 3 columns of values (n_values, 3), with both counting strategies."""
-    grid = GRID_1D[:, None]
-    values = _values((n_values, 3))
-    values[0] = GRID_1D[[2, 5, 7]]
-    compare = np.less if side == "left" else np.less_equal
-    expected = compare(grid[None], values[:, None]).sum(axis=1)
-    np.testing.assert_array_equal(
-        count_lower_grid_points(values, grid, side=side), expected
-    )
+    expected = compare(grid[None], x[:, None]).sum(axis=1)
+    np.testing.assert_array_equal(count_lower_grid_points(x, grid, side=side), expected)
 
 
 def test_index_search_side_and_segment_bounds():
@@ -113,7 +102,7 @@ def test_index_search_side_and_segment_bounds():
 @pytest.mark.parametrize("x_grid", [GRID_1D, GRID_3], ids=["shared", "per_element"])
 def test_interpolator_is_exact_on_affine_functions(x_grid):
     """The interpolation of an affine function is exact, with a shared or a per-element x grid."""
-    x = _values((5, 3))
+    x = values((5, 3))
     np.testing.assert_allclose(_affine_interpolator(x_grid)(x), 2 * x + OFFSETS)
 
 
@@ -140,7 +129,7 @@ def test_interpolator_broadcasts_grid_axes_of_size_1(x_grid, n_values):
     offsets = np.array([1.0, -2.0])[:, None]  # (2, 1)
     x_points = x_grid if x_grid.ndim == 3 else x_grid[:, None, None]
     y_grid = 2 * np.broadcast_to(x_points, (GRID_1D.size, 2, 1)) + offsets
-    x = _values((n_values, 2, 3))
+    x = values((n_values, 2, 3))
     res = LinearInterpolator(x_grid, y_grid)(x)
     assert res.shape == (n_values, 2, 3)
     np.testing.assert_allclose(res, 2 * x + offsets)
@@ -148,9 +137,11 @@ def test_interpolator_broadcasts_grid_axes_of_size_1(x_grid, n_values):
 
 @pytest.mark.parametrize("shape", [(), (5,), (5, 3)])
 def test_interpolator_on_1d_grids(shape):
-    """1D grids interpolate values of any shape exactly."""
-    x = _values(shape)
-    np.testing.assert_allclose(LinearInterpolator(GRID_1D, 2 * GRID_1D)(x), 2 * x)
+    """1D grids interpolate values of any shape exactly, and keep their shape."""
+    x = values(shape)
+    res = LinearInterpolator(GRID_1D, 2 * GRID_1D)(x)
+    assert np.shape(res) == shape
+    np.testing.assert_allclose(res, 2 * x)
 
 
 @pytest.mark.parametrize("outside", ["extrapolate", "fill", "clip"])
@@ -158,7 +149,7 @@ def test_interpolator_on_1d_grids(shape):
 @pytest.mark.parametrize("x_grid", [GRID_1D, GRID_3], ids=["shared", "per_element"])
 def test_interpolator_propagates_nan(x_grid, n_values, outside):
     """A NaN in x gives a NaN at the same position only, for every outside mode and both counting strategies."""
-    x = _values((n_values, 3))
+    x = values((n_values, 3))
     x[0, 1] = np.nan
     res = _affine_interpolator(x_grid)(x, outside=outside, fill_value=0.0)
     assert np.isnan(res[0, 1])
@@ -275,7 +266,7 @@ def test_cumulative_trapezoid_is_exact_on_affine_functions(x_grid):
 @pytest.mark.parametrize("x_grid", [GRID_1D, GRID_3], ids=["shared", "per_element"])
 def test_normalize_integral(x_grid):
     """Normalization divides each element by a single factor, so that its integral is 1."""
-    y = _values((11, 3))
+    y = values((11, 3))
     normalized = normalize_integral(y, x_grid)
     np.testing.assert_allclose(cumulative_trapezoid(normalized, x_grid)[-1], 1.0)
     # One factor per element, the same at every grid point

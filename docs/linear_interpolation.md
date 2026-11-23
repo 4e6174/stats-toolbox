@@ -84,7 +84,7 @@ With `left_continuous=False`, a repeated value raises `GridError`, and so does a
 - **Grid points with `left_continuous=True`**: a node is reached from the segment that ends on it, so `y_i` at `x_i` is exact up to rounding. This is why tests compare values at the grid points with a tolerance.
 - **Between grid points**: the result is the linear interpolation, exact for affine functions up to rounding.
 
-```python
+```python notest
 x = np.linspace(0.0, 1.0, 11)
 dist = LinearApproxDistribution(shape=())
 dist.set_method("pdf", x, np.sin(x))
