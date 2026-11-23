@@ -28,8 +28,8 @@ class LinearApproxDistribution(Distribution):
     is not set raises UnsupportedOperationError. Outside their grid, pdf and cf are 0, cdf and icdf are
     extrapolated.
 
-    It is also the result of stats_toolbox.convolution.convolve, which sets pdf, cdf and cf, and mean and var when
-    all its inputs provide them, but not icdf: sample is then not available either.
+    It is also the result of stats_toolbox.convolution.convolve, which sets pdf, cdf, icdf and cf, and mean and var
+    when all its inputs provide them. sample is then available.
 
     Math:
         f(x) = y_k + (y_{k+1} - y_k) * (x - x_k) / (x_{k+1} - x_k) for x_k <= x <= x_{k+1}, with (x_k, y_k)

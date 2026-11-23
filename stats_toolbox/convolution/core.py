@@ -5,10 +5,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from stats_toolbox._numpy_engine.checks import broadcast_with_shape, check_shapes
-from stats_toolbox._numpy_engine.integration import (
-    cumulative_trapezoid,
-    normalize_integral,
-)
+from stats_toolbox._numpy_engine.integration import normalize_with_antiderivative
+from stats_toolbox._numpy_engine.utils import append_unit_axes
 from stats_toolbox.convolution.arrays import (
     FourierGrid,
     convolve_cf_values,
@@ -29,6 +27,10 @@ from stats_toolbox.typing import Shape
 # Minimal mass of each input distribution on the grid, below which convolve logs a warning
 MIN_GRID_MASS = 0.999
 
+# Values of the pdf of the sum below this fraction of its maximum are set to 0: the noise of the FFT would otherwise
+# create false mini-plateaus in the tails of the cdf, hence in the icdf
+PDF_NOISE_FLOOR = 1e-12
+
 
 def convolve(
     dists: Sequence[Distribution],
@@ -38,8 +40,8 @@ def convolve(
     """Distribution of the sum of independent variables, approximated on a grid.
 
     The shapes of the distributions broadcast together: element [i] of the result is the distribution of the sum of
-    the elements [i] of the inputs. The result provides pdf, cdf and cf, interpolated on the grid, and mean and var
-    when all the inputs provide them. Its icdf is not available.
+    the elements [i] of the inputs. The result provides pdf, cdf, icdf and cf, interpolated on the grid, hence
+    sample, and mean and var when all the inputs provide them.
 
     The grid must cover the support of the sum, otherwise the mass wraps around from one edge to the other, and its
     step must be small enough for the characteristic functions to vanish at pi / grid.dx. A warning is logged when
@@ -57,8 +59,10 @@ def convolve(
             evaluates the densities on the grid, and works for any distribution.
 
     Returns:
-        LinearApproxDistribution: Distribution of the sum. The pdf is clipped to 0 and normalized to integrate to 1
-            on the grid, and the cdf is its integral.
+        LinearApproxDistribution: Distribution of the sum. The pdf is set to 0 where it is below PDF_NOISE_FLOOR
+            times its maximum, and normalized to integrate to 1 on the grid. The cdf is its integral, and the icdf
+            its inverse: icdf(0) and icdf(1) are the bounds of the effective support, and flat parts of the cdf
+            give jumps of the icdf.
     """
     dists = tuple(dists)
     if len(dists) == 0:
@@ -83,8 +87,9 @@ def convolve(
         sum_cf = None  # computed from the normalized pdf below
 
     x = _grid_for_shape(grid.x, shape)
+    sum_pdf = np.where(sum_pdf < PDF_NOISE_FLOOR * sum_pdf.max(axis=0), 0.0, sum_pdf)
     try:
-        sum_pdf = normalize_integral(np.clip(sum_pdf, 0, None), x)
+        sum_pdf, cdf = normalize_with_antiderivative(sum_pdf, x)
     except GridError as error:
         raise GridError(
             "The density of the sum has no mass on the grid: check that the grid covers its support"
@@ -94,7 +99,13 @@ def convolve(
 
     result = LinearApproxDistribution(shape)
     result.set_method("pdf", x, sum_pdf)
-    result.set_method("cdf", x, cumulative_trapezoid(sum_pdf, x))
+    result.set_method("cdf", x, cdf)
+    result.set_method(
+        "icdf",
+        cdf,
+        np.broadcast_to(append_unit_axes(x, cdf.ndim - x.ndim), cdf.shape),
+        left_continuous=True,
+    )
     # LinearInterpolator needs increasing frequencies: sort them from the FFT ordering
     t = np.fft.fftshift(_grid_for_shape(grid.t, shape), axes=0)
     result.set_method("cf", t, np.fft.fftshift(sum_cf, axes=0))

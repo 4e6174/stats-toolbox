@@ -21,7 +21,7 @@ from stats_toolbox._numpy_engine.grid_search import (
 )
 from stats_toolbox._numpy_engine.integration import (
     cumulative_trapezoid,
-    normalize_integral,
+    normalize_with_antiderivative,
 )
 from stats_toolbox._numpy_engine.linear_interpolation import LinearInterpolator
 from stats_toolbox.errors import BroadcastError, GridError, ShapeError
@@ -181,17 +181,18 @@ def test_integration_keeps_the_shape_of_y(x_grid, y_shape):
     """The integrals have the shape of y, with a shared grid (n,) or a grid of the shape of y."""
     y = values(y_shape)
     assert cumulative_trapezoid(y, x_grid).shape == y_shape
-    assert normalize_integral(y, x_grid).shape == y_shape
+    normalized, antiderivative = normalize_with_antiderivative(y, x_grid)
+    assert normalized.shape == antiderivative.shape == y_shape
 
 
-def test_normalize_integral_refuses_non_positive_integrals():
+def test_normalize_with_antiderivative_refuses_non_positive_integrals():
     """An element with a zero or negative integral raises a GridError."""
     y = np.ones((11, 3))
     y[:, 1] = 0.0
     with pytest.raises(GridError):
-        normalize_integral(y, GRID_1D)
+        normalize_with_antiderivative(y, GRID_1D)
     with pytest.raises(GridError):
-        normalize_integral(-np.ones(11), GRID_1D)
+        normalize_with_antiderivative(-np.ones(11), GRID_1D)
 
 
 # Broadcast check

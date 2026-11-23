@@ -30,11 +30,12 @@ The result is a `LinearApproxDistribution`:
 
 | Method or property | Content |
 |---|---|
-| `pdf` | Density of the sum on the grid, clipped to 0 and normalized to integrate to 1, interpolated linearly. 0 outside the grid |
+| `pdf` | Density of the sum on the grid, set to 0 where it is below `PDF_NOISE_FLOOR` (1e-12) times its maximum, and normalized to integrate to 1, interpolated linearly. 0 outside the grid |
 | `cdf` | Integral of the pdf from the start of the grid, interpolated linearly |
+| `icdf` | Inverse of the cdf. `icdf(0)` and `icdf(1)` are the bounds of the effective support, and a gap in the support gives a jump |
+| `sample` | Available, from the icdf |
 | `cf` | Characteristic function on the frequencies of the grid, interpolated linearly. 0 beyond `π / dx` |
 | `mean`, `var` | Exact sums of the moments of the inputs, when they all provide them. Otherwise not available |
-| `icdf`, `sample` | Not available |
 
 ## 2. Shapes
 

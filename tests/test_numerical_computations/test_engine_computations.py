@@ -17,7 +17,7 @@ from stats_toolbox._numpy_engine.grid_search import (
 )
 from stats_toolbox._numpy_engine.integration import (
     cumulative_trapezoid,
-    normalize_integral,
+    normalize_with_antiderivative,
 )
 from stats_toolbox._numpy_engine.linear_interpolation import LinearInterpolator
 
@@ -264,11 +264,14 @@ def test_cumulative_trapezoid_is_exact_on_affine_functions(x_grid):
 
 
 @pytest.mark.parametrize("x_grid", [GRID_1D, GRID_3], ids=["shared", "per_element"])
-def test_normalize_integral(x_grid):
-    """Normalization divides each element by a single factor, so that its integral is 1."""
+def test_normalize_with_antiderivative(x_grid):
+    """Normalization divides each element by a single factor, so that its integral is 1, and the antiderivative
+    is the one of the normalized values, from 0 to exactly 1."""
     y = values((11, 3))
-    normalized = normalize_integral(y, x_grid)
-    np.testing.assert_allclose(cumulative_trapezoid(normalized, x_grid)[-1], 1.0)
+    normalized, antiderivative = normalize_with_antiderivative(y, x_grid)
+    np.testing.assert_allclose(cumulative_trapezoid(normalized, x_grid), antiderivative)
+    np.testing.assert_array_equal(antiderivative[0], 0.0)
+    np.testing.assert_array_equal(antiderivative[-1], 1.0)
     # One factor per element, the same at every grid point
     factors = normalized / y
     np.testing.assert_allclose(factors, np.broadcast_to(factors[0], y.shape))
