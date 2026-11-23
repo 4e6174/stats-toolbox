@@ -24,6 +24,7 @@ Everything works on batches: a distribution object holds an array of independent
 **Convolution** (`stats_toolbox.convolution`) computes the distribution of a sum of independent variables, on a grid, by Fourier methods.
 
 - `convolve`: sum of independent distributions, returned as a `LinearApproxDistribution`
+- `auto_grid`: grid of the computation, chosen from the distributions
 - `FourierGrid`: regular grid of the computation, with its dual frequency grid
 - `stats_toolbox.convolution.arrays`: advanced API on values sampled on a grid, `convolve_pdf_values`, `convolve_cf_values`, `fourier_transform` and `inverse_fourier_transform`
 
@@ -67,16 +68,19 @@ samples = positive.sample(1000, rng=0)  # (1000, 3)
 assert (samples >= 0).all()
 ```
 
-Sum of independent variables, computed on a grid that covers the support of the sum:
+Sum of independent variables, computed on a grid that covers the support of the sum, chosen by `auto_grid` or built by hand:
 
 ```python
-from stats_toolbox.convolution import FourierGrid, convolve
+from stats_toolbox.convolution import FourierGrid, auto_grid, convolve
 from stats_toolbox.distribution import Exponential
 
 grid = FourierGrid(x0=-10.0, dx=0.02, n=2**11)  # covers [-10, 30.9]
 total = convolve([Normal(mean=2.0, std=1.0), Exponential(mean=1.5)], grid)
 total.mean  # 3.5, exact
 total.cdf(5.0)  # P(X + Y <= 5)
+
+laws = [Normal(mean=2.0, std=1.0), Exponential(mean=1.5)]
+automatic = convolve(laws, auto_grid(laws))
 ```
 
 ## Documentation

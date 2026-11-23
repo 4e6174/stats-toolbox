@@ -91,3 +91,15 @@ def test_per_element_grid(x0, dx, via):
     expected = Normal(means_1 + means_2, np.sqrt(2.0))
     x = np.broadcast_to(grid.x, (4096, 3))
     np.testing.assert_allclose(total.pdf(x), expected.pdf(x), atol=1e-12)
+
+
+# Noise floor
+
+
+def test_icdf_bounds_are_the_effective_support():
+    """icdf(0) and icdf(1) are the bounds of the support of the density that survives the noise floor."""
+    total = convolve(NORMALS, GRID)
+    lower, upper = total.icdf(0.0), total.icdf(1.0)
+    assert GRID.x[0] < lower < NORMAL_SUM.icdf(1e-12) + 1.0
+    assert NORMAL_SUM.icdf(1 - 1e-12) - 1.0 < upper < GRID.x[-1]
+    assert total.pdf(lower - 10 * GRID.dx) == 0.0

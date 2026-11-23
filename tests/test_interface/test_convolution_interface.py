@@ -91,15 +91,6 @@ def test_single_distribution():
 # Methods and properties provided
 
 
-def test_icdf_and_sample_are_not_available():
-    """The result provides pdf, cdf and cf, but not icdf, nor sample."""
-    total = convolve([Normal(0.0, 1.0), Exponential(1.0)], GRID)
-    with pytest.raises(UnsupportedOperationError):
-        total.icdf(0.5)
-    with pytest.raises(UnsupportedOperationError):
-        total.sample(10, rng=0)
-
-
 def test_moments_are_not_set_when_an_input_lacks_them():
     """Without the mean and var of an input, the mean and var of the sum are not available."""
     truncated = TruncatedDistribution(Normal(0.0, 1.0), Bounds(-1.0, 1.0))

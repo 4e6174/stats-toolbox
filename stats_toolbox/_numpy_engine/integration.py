@@ -30,23 +30,27 @@ def cumulative_trapezoid(y: NDArray, x: NDArray) -> NDArray:
     return np.concatenate([np.zeros_like(y[:1]), np.cumsum(steps, axis=0)], axis=0)
 
 
-def normalize_integral(y: NDArray, x: NDArray) -> NDArray:
-    """Divide y by its integral on the grid, so that its linear interpolation integrates to 1.
+def normalize_with_antiderivative(y: NDArray, x: NDArray) -> tuple[NDArray, NDArray]:
+    """Normalize y so that its linear interpolation integrates to 1, and return its antiderivative from the first point.
+
+    Both are divided by the same factor, the total integral of y: the antiderivative goes from 0 to exactly 1.
 
     Args:
         y (NDArray): Values on x. Shape (n, m1, ..., mN).
         x (NDArray): Grid, increasing along axis 0. Shape (n,) or (n, m1, ..., mN).
 
     Returns:
-        NDArray: Normalized values. Shape of y.
+        tuple[NDArray, NDArray]: Normalized values and their cumulative integral at each grid point, both of the
+            shape of y.
 
     Raises:
         GridError: If the integral is not strictly positive for some element.
     """
-    integral = cumulative_trapezoid(y, x)[-1]
-    if not np.all(integral > 0):
+    antiderivative = cumulative_trapezoid(y, x)
+    total = antiderivative[-1]
+    if not np.all(total > 0):
         raise GridError(
             f"Expected a strictly positive integral on the grid, "
-            f"got {np.count_nonzero(~(integral > 0))} element(s) with a non positive integral"
+            f"got {np.count_nonzero(~(total > 0))} element(s) with a non positive integral"
         )
-    return y / integral
+    return y / total, antiderivative / total
