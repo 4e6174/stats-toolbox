@@ -11,9 +11,9 @@ from stats_toolbox.distribution import (
     Beta,
     Exponential,
     KDEDistribution,
-    LinearApproxDistribution,
     Normal,
 )
+from stats_toolbox.distribution.placeholder import PlaceholderDistribution
 from stats_toolbox.errors import (
     BroadcastError,
     GridError,
@@ -24,7 +24,7 @@ from stats_toolbox.errors import (
 
 def _point_mass(mean):
     """Distribution known by its moments only, with a variance of 0"""
-    dist = LinearApproxDistribution(())
+    dist = PlaceholderDistribution(())
     dist.set_property("mean", mean)
     dist.set_property("var", 0.0)
     return dist
@@ -49,7 +49,7 @@ def test_extent_has_the_shape_of_the_result():
         ([Normal(0.0, 1.0)], {"n_std": 0.0}, InvalidArgumentError),
         ([Normal(0.0, 1.0)], {"tail_mass": 1.0}, InvalidArgumentError),
         ([Normal(np.zeros(2), 1.0), Normal(np.zeros(3), 1.0)], {}, BroadcastError),
-        ([LinearApproxDistribution(())], {}, UnsupportedOperationError),
+        ([PlaceholderDistribution(())], {}, UnsupportedOperationError),
         ([_point_mass(0.0)], {}, GridError),
         ([_point_mass(np.inf)], {}, GridError),
     ],

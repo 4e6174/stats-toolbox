@@ -13,11 +13,11 @@ from scipy.special import (
 )
 
 from stats_toolbox import labels
+from stats_toolbox.distribution.core import support
 from stats_toolbox.distribution.parametric.core import (
     Parameters,
     ParametricDistribution,
 )
-from stats_toolbox.distribution.utils import support
 from stats_toolbox.errors import UnsupportedOperationError
 from stats_toolbox.typing import (
     BroadcastableFloat,

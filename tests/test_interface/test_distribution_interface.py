@@ -7,12 +7,12 @@ import pytest
 from conftest import Built, make_input
 
 from stats_toolbox.distribution import (
-    Distribution,
     Exponential,
     LinearApproxDistribution,
     Normal,
 )
 from stats_toolbox.distribution.parametric.core import Parameters
+from stats_toolbox.distribution.placeholder import PlaceholderDistribution
 from stats_toolbox.errors import (
     GridError,
     InvalidArgumentError,
@@ -191,6 +191,14 @@ def test_sample_leaves_global_state_unchanged(built: Built):
     )
 
 
+def test_sample_without_icdf_raises():
+    """Sampling a distribution without icdf raises UnsupportedOperationError, naming sample."""
+    dist = PlaceholderDistribution(())
+    dist.set_method("cdf", Normal(0, 1).cdf)
+    with pytest.raises(UnsupportedOperationError, match="^sample is not available"):
+        dist.sample(7, rng=0)
+
+
 # Handling of x
 
 
@@ -214,29 +222,12 @@ def test_empty_input(built: Built):
         assert np.shape(res) == out, method
 
 
-class _SmallOutput(Distribution):
-    """Test distribution whose private methods return a shape smaller than the output shape"""
-
-    shape = (3,)
-    mean = 0.0
-    var = 1.0
-
-    def _pdf(self, x):
-        return np.float64(1.0)
-
-    def _cdf(self, x):
-        return np.full(3, 0.5)
-
-    def _icdf(self, x):
-        return x  # read-only view of the input
-
-    def _cf(self, t):
-        raise NotImplementedError
-
-
 def test_evaluate_safety_net():
     """An implementation returning a smaller shape or a read-only view still gives a writable output of the broadcast shape."""
-    dist = _SmallOutput()
+    dist = PlaceholderDistribution((3,))
+    dist.set_method("pdf", lambda x: np.float64(1.0))
+    dist.set_method("cdf", lambda x: np.full(3, 0.5))
+    dist.set_method("icdf", lambda x: x)  # read-only view of the input
     res = dist.pdf(np.zeros((5, 1)))
     assert res.shape == (5, 3)
     assert res.flags.writeable

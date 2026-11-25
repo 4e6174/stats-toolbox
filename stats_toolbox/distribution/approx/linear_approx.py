@@ -7,21 +7,27 @@ from stats_toolbox._numpy_engine.checks import (
     check_shapes,
 )
 from stats_toolbox._numpy_engine.linear_interpolation import LinearInterpolator
-from stats_toolbox.distribution.core import Distribution
-from stats_toolbox.distribution.utils import check_attr_set
+from stats_toolbox.distribution.placeholder import PlaceholderDistribution
 from stats_toolbox.errors import InvalidArgumentError
 from stats_toolbox.typing import (
-    BroadcastableFloat,
     CharacteristicValue,
     Density,
     Frequency,
     Probability,
-    Shape,
     Value,
 )
 
+# Behavior outside the grid: pdf and cf are 0, cdf (clipped to [0, 1] afterwards) and icdf are extrapolated.
+# The characteristic function vanishes at infinity for a distribution with a density.
+OUTSIDE = {
+    "pdf": {"outside": "fill", "fill_value": 0},
+    "cdf": {"outside": "extrapolate"},
+    "icdf": {"outside": "extrapolate"},
+    "cf": {"outside": "fill", "fill_value": 0},
+}
 
-class LinearApproxDistribution(Distribution):
+
+class LinearApproxDistribution(PlaceholderDistribution):
     """Distribution whose methods are piecewise linear approximations on grids.
 
     Created empty, its methods and properties are then set with set_method and set_property. Using one that
@@ -39,48 +45,14 @@ class LinearApproxDistribution(Distribution):
         shape (Shape): Shape of the distribution.
     """
 
-    pdf_approx: LinearInterpolator | None
-    cdf_approx: LinearInterpolator | None
-    icdf_approx: LinearInterpolator | None
-    cf_approx: LinearInterpolator | None
-    _mean: NDArray[np.float64] | None
-    _var: NDArray[np.float64] | None
-    _shape: Shape
-
-    def __init__(self, shape: Shape):
-        self._shape = tuple(shape)
-        self.pdf_approx = None
-        self.cdf_approx = None
-        self.icdf_approx = None
-        self.cf_approx = None
-        self._mean = None
-        self._var = None
-
-    def set_property(self, property: Literal["mean", "var"], value: BroadcastableFloat):
-        """Set the mean or the variance.
-
-        Args:
-            property (Literal["mean", "var"]): Property to set.
-            value (BroadcastableFloat): Value, broadcastable to `shape`.
-        """
-        value = np.asarray(value, dtype=np.float64)
-        check_shapes(value.shape, self.shape, mode="broadcast_to")
-        match property:
-            case "mean":
-                self._mean = value
-            case "var":
-                self._var = value
-            case _:
-                raise InvalidArgumentError(f"Unknown property {property!r}")
-
-    def set_method(
+    def set_method(  # type: ignore[override]  # grids instead of a function
         self,
         method: Literal["pdf", "cdf", "icdf", "cf"],
         x_grid: Value | Probability | Frequency,
         y_grid: Value | Density | Probability | CharacteristicValue,
         left_continuous: bool = False,
     ):
-        """Set a method from its values on a grid.
+        """Set a method from its values on a grid, interpolated linearly.
 
         Args:
             method (Literal["pdf", "cdf", "icdf", "cf"]): Method to set.
@@ -98,41 +70,18 @@ class LinearApproxDistribution(Distribution):
         )
         check_shapes(y_grid.shape[1:], self.shape, mode="strict")
 
-        match method:
-            case "pdf":
-                self.pdf_approx = LinearInterpolator(
-                    x_grid, y_grid, left_continuous=left_continuous
-                )
-            case "cdf":
-                self.cdf_approx = LinearInterpolator(
-                    x_grid, y_grid, left_continuous=left_continuous
-                )
-            case "icdf":
-                self.icdf_approx = LinearInterpolator(
-                    x_grid, y_grid, left_continuous=left_continuous
-                )
-            case "cf":
-                self.cf_approx = LinearInterpolator(
-                    x_grid, y_grid, left_continuous=left_continuous
-                )
-            case _:
-                raise InvalidArgumentError(f"Unknown method {method!r}")
+        if method not in OUTSIDE:
+            raise InvalidArgumentError(f"Unknown method {method!r}")
+        interpolator = LinearInterpolator(
+            x_grid, y_grid, left_continuous=left_continuous
+        )
+        outside = OUTSIDE[method]
 
-    @property
-    def shape(self) -> Shape:
-        return self._shape
+        def func(x: NDArray[np.float64]) -> NDArray:
+            res = self._interpolate(interpolator, x, **outside)
+            return np.clip(res, 0, 1) if method == "cdf" else res
 
-    @property
-    @check_attr_set("_mean")
-    def mean(self) -> BroadcastableFloat:
-        # Read-only view: copy before modifying
-        return np.broadcast_to(self._mean, self.shape)[()]
-
-    @property
-    @check_attr_set("_var")
-    def var(self) -> BroadcastableFloat:
-        # Read-only view: copy before modifying
-        return np.broadcast_to(self._var, self.shape)[()]
+        super().set_method(method, func)
 
     def _interpolate(
         self, interpolator: LinearInterpolator, x: NDArray[np.float64], **kwargs
@@ -143,22 +92,3 @@ class LinearApproxDistribution(Distribution):
         # int(np.prod(lead)) rather than reshape(-1, ...), which is ambiguous when a leading axis has size 0
         flat = x.reshape((int(np.prod(lead)), *trailing))
         return interpolator(flat, **kwargs).reshape(x.shape)
-
-    @check_attr_set("pdf_approx")
-    def _pdf(self, x: Value) -> Density:
-        return self._interpolate(self.pdf_approx, x, outside="fill", fill_value=0)
-
-    @check_attr_set("cdf_approx")
-    def _cdf(self, x: Value) -> Probability:
-        return np.clip(
-            self._interpolate(self.cdf_approx, x, outside="extrapolate"), 0, 1
-        )
-
-    @check_attr_set("icdf_approx")
-    def _icdf(self, x: Probability) -> Value:
-        return self._interpolate(self.icdf_approx, x, outside="extrapolate")
-
-    @check_attr_set("cf_approx")
-    def _cf(self, t: Frequency) -> CharacteristicValue:
-        # The characteristic function vanishes at infinity for a distribution with a density
-        return self._interpolate(self.cf_approx, t, outside="fill", fill_value=0)

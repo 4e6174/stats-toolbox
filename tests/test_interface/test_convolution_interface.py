@@ -16,13 +16,13 @@ from stats_toolbox.distribution import (
     Normal,
     as_grid_points,
 )
+from stats_toolbox.distribution.placeholder import PlaceholderDistribution
 from stats_toolbox.errors import (
     BroadcastError,
     InvalidArgumentError,
     ShapeError,
     UnsupportedOperationError,
 )
-from stats_toolbox.transforms import Bounds, TruncatedDistribution
 
 GRID = FourierGrid(-20.0, 0.05, 1024)  # covers [-20, 31.15]
 X = np.linspace(-5.0, 10.0, 7)  # (7,)
@@ -93,8 +93,9 @@ def test_single_distribution():
 
 def test_moments_are_not_set_when_an_input_lacks_them():
     """Without the mean and var of an input, the mean and var of the sum are not available."""
-    truncated = TruncatedDistribution(Normal(0.0, 1.0), Bounds(-1.0, 1.0))
-    total = convolve([truncated, Normal(0.0, 1.0)], GRID, via="pdf")
+    without_moments = PlaceholderDistribution(())
+    without_moments.set_method("pdf", Normal(0.0, 1.0).pdf)
+    total = convolve([without_moments, Normal(0.0, 1.0)], GRID, via="pdf")
     with pytest.raises(UnsupportedOperationError):
         _ = total.mean
     with pytest.raises(UnsupportedOperationError):

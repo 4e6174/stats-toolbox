@@ -8,8 +8,9 @@ from stats_toolbox._numpy_engine.checks import (
     check_shapes,
     check_sufficient_size,
 )
-from stats_toolbox.distribution.core import Distribution, as_rng
+from stats_toolbox.distribution.core import Distribution
 from stats_toolbox.distribution.utils import (
+    as_rng,
     check_finite,
     check_positive,
     read_only_array,

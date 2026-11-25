@@ -8,6 +8,7 @@ from stats_toolbox.distribution.parametric import (
     Normal,
     Uniform,
 )
+from stats_toolbox.distribution.placeholder import PlaceholderDistribution
 
 __all__: list[str] = [
     "Beta",
@@ -17,6 +18,7 @@ __all__: list[str] = [
     "KDEDistribution",
     "LinearApproxDistribution",
     "Normal",
+    "PlaceholderDistribution",
     "Uniform",
     "as_grid_points",
 ]

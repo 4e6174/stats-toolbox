@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable
+from functools import wraps
 
 import numpy as np
 from numpy.typing import NDArray
@@ -9,7 +10,8 @@ from stats_toolbox._numpy_engine.checks import (
     check_shapes,
 )
 from stats_toolbox._numpy_engine.utils import append_unit_axes
-from stats_toolbox.errors import UnsupportedOperationError
+from stats_toolbox.distribution.utils import as_rng
+from stats_toolbox.errors import InvalidArgumentError, UnsupportedOperationError
 from stats_toolbox.typing import (
     BroadcastableFloat,
     CharacteristicValue,
@@ -20,11 +22,6 @@ from stats_toolbox.typing import (
     Shape,
     Value,
 )
-
-
-def as_rng(rng: RngLike) -> np.random.Generator:
-    """Convert rng to a Generator. Convert it once before several draws, so that a seed is not reused."""
-    return np.random.default_rng(rng)
 
 
 class Distribution(ABC):
@@ -155,6 +152,41 @@ class Distribution(ABC):
             raise UnsupportedOperationError.of(
                 "sample", self, "sampling by inversion requires icdf"
             ) from error
+
+
+def support(lower: float = -np.inf, upper: float = np.inf):
+    """Class decorator restricting _pdf and _cdf to [lower, upper]: outside, the pdf is 0 and the cdf 0 or 1."""
+    if not lower < upper:
+        raise InvalidArgumentError(
+            f"The support needs lower < upper, got [{lower}, {upper}]"
+        )
+
+    def restrict_pdf(method):
+        @wraps(method)
+        def wrapper(self: Distribution, x: Value) -> Density:
+            # x is already broadcast to the output shape by Distribution._evaluate
+            inside = method(self, np.clip(x, lower, upper))
+            return np.where((x < lower) | (x > upper), 0.0, inside)
+
+        return wrapper
+
+    def restrict_cdf(method):
+        @wraps(method)
+        def wrapper(self: Distribution, x: Value) -> Probability:
+            inside = method(self, np.clip(x, lower, upper))
+            return np.where(x < lower, 0.0, np.where(x >= upper, 1.0, inside))
+
+        return wrapper
+
+    def decorate(cls):
+        for name, restrict in (("_pdf", restrict_pdf), ("_cdf", restrict_cdf)):
+            # An inherited method may already be restricted
+            if name not in cls.__dict__:
+                raise TypeError(f"{cls.__name__} must define {name} itself")
+            setattr(cls, name, restrict(cls.__dict__[name]))
+        return cls
+
+    return decorate
 
 
 def as_grid_points(x: Value, dist: Distribution) -> NDArray:
