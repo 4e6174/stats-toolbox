@@ -13,7 +13,7 @@ from stats_toolbox.distribution import (
     KDEDistribution,
     Normal,
 )
-from stats_toolbox.distribution.placeholder import PlaceholderDistribution
+from stats_toolbox.distribution.special import PlaceholderDistribution
 from stats_toolbox.errors import (
     BroadcastError,
     GridError,

@@ -16,7 +16,7 @@ from stats_toolbox.distribution import (
     Normal,
     as_grid_points,
 )
-from stats_toolbox.distribution.placeholder import PlaceholderDistribution
+from stats_toolbox.distribution.special import PlaceholderDistribution
 from stats_toolbox.errors import (
     BroadcastError,
     InvalidArgumentError,

@@ -7,7 +7,7 @@ from stats_toolbox._numpy_engine.checks import (
     check_shapes,
 )
 from stats_toolbox._numpy_engine.linear_interpolation import LinearInterpolator
-from stats_toolbox.distribution.placeholder import PlaceholderDistribution
+from stats_toolbox.distribution.special import PlaceholderDistribution
 from stats_toolbox.errors import InvalidArgumentError
 from stats_toolbox.typing import (
     CharacteristicValue,

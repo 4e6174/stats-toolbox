@@ -8,7 +8,7 @@ from stats_toolbox.distribution.parametric import (
     Normal,
     Uniform,
 )
-from stats_toolbox.distribution.placeholder import PlaceholderDistribution
+from stats_toolbox.distribution.special import PlaceholderDistribution
 
 __all__: list[str] = [
     "Beta",

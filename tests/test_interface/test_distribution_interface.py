@@ -12,7 +12,7 @@ from stats_toolbox.distribution import (
     Normal,
 )
 from stats_toolbox.distribution.parametric.core import Parameters
-from stats_toolbox.distribution.placeholder import PlaceholderDistribution
+from stats_toolbox.distribution.special import PlaceholderDistribution
 from stats_toolbox.errors import (
     GridError,
     InvalidArgumentError,
