@@ -19,6 +19,33 @@ from stats_toolbox.errors import (
     ShapeError,
     UnsupportedOperationError,
 )
+from stats_toolbox.transforms import (
+    Bounds,
+    MixtureDistribution,
+    TruncatedDistribution,
+)
+
+# Names
+
+
+def test_name_default_and_rename():
+    """A distribution has a default name, rename changes it and returns the distribution."""
+    dist = Normal(0, 1)
+    assert dist.name == "Normal"
+    assert dist.rename("X") is dist
+    assert dist.name == "X"
+    assert repr(dist) == "X with shape ()"
+
+
+def test_name_composition():
+    """The name of a transform is built from the name of its baseline, renamed or not."""
+    base = Normal([0.0, 1.0], 1.0)
+    assert TruncatedDistribution(base, Bounds(lower=0.0)).name == "Truncated Normal"
+    base.rename("X")
+    assert TruncatedDistribution(base, Bounds(lower=0.0)).name == "Truncated X"
+    mix = MixtureDistribution([base, Exponential(1.0)], [0.5, 0.5])
+    assert mix.name == "Mixture of X, Exponential"
+
 
 # Output types
 

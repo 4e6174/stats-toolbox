@@ -129,6 +129,10 @@ class TruncatedDistribution(BoundedDistribution):
                 "Baseline distribution has no probability mass within the bounds"
             )
 
+    @property
+    def default_name(self) -> str:
+        return f"Truncated {self.baseline_distribution.name}"
+
     @cached_property
     def mass(self) -> Probability:
         """Probability mass of the baseline distribution within the bounds."""
@@ -165,6 +169,10 @@ class CensoredDistribution(BoundedDistribution):
         distribution (Distribution): Baseline distribution X.
         bounds (Bounds): Bounds of the clipping.
     """
+
+    @property
+    def default_name(self) -> str:
+        return f"Censored {self.baseline_distribution.name}"
 
     @property
     def mean(self) -> BroadcastableFloat:

@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from typing import Literal
+from typing import ClassVar, Literal
 
 import numpy as np
 from numpy.typing import NDArray
@@ -32,6 +32,8 @@ class PlaceholderDistribution(Distribution):
     Args:
         shape (Shape): Shape of the distribution.
     """
+
+    _cls_default_name: ClassVar[str] = "Special Placeholder"
 
     _methods: dict[str, Callable[[NDArray[np.float64]], NDArray]]
     _mean: NDArray[np.float64] | None

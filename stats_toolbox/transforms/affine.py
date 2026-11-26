@@ -56,6 +56,10 @@ class AffineTransformationDistribution(Distribution):
         )
 
     @property
+    def default_name(self) -> str:
+        return f"Affine Transformed {self.baseline_distribution.name}"
+
+    @property
     def baseline_distribution(self) -> Distribution:
         """Baseline distribution X."""
         return self._baseline_distribution

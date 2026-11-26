@@ -170,7 +170,7 @@ def _warn_low_grid_mass(
         min_mass = np.min(cdf_values[1] - cdf_values[0])
         if min_mass < MIN_GRID_MASS:
             logger.warning(
-                f"Distribution {i} ({type(dist).__name__}) has a mass of {min_mass:.3g} on the convolution grid, "
+                f"Distribution {i} ({dist}) has a mass of {min_mass:.3g} on the convolution grid, "
                 f"below {MIN_GRID_MASS}: consider expanding the grid to cover its support"
             )
 

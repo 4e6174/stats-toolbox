@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from typing import ClassVar
 
 import numpy as np
 from numpy.typing import NDArray
@@ -40,6 +41,8 @@ class KDEDistribution(Distribution):
         kernel_std (BroadcastableFloat): Bandwidth (standard deviation of the kernel), strictly positive and
             broadcastable to shape.
     """
+
+    _cls_default_name: ClassVar[str] = "Kernel Density Estimation"
 
     _samples: NDArray[np.float64]
     _kernel_std: NDArray[np.float64]

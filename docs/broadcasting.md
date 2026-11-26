@@ -130,7 +130,7 @@ Normal(mean=np.zeros((3, 1)), std=np.ones((1, 4))).shape  # (3, 4)
 
 Parameters can be scalars, lists or arrays, and are converted to `float64`. They are checked at construction: a non finite value, or a non positive value where the parameter must be positive (`std`, shape parameters...), raises an `InvalidArgumentError`. `dist.mean` and `dist.var` always have the shape `dist.shape`, and are read-only.
 
-Distributions are immutable: their parameters and attributes cannot be changed after construction. Build a new distribution instead. `LinearApproxDistribution` is the exception, and is filled through its `set_*` methods.
+Distributions are immutable: their parameters and numerical attributes cannot be changed after construction. Build a new distribution instead. The only thing that can be changed is the name, see below. `LinearApproxDistribution` is the exception, and is filled through its `set_*` methods.
 
 ### Non-parametric distributions
 
@@ -171,6 +171,20 @@ convolve(
 
 See [convolution.md](convolution.md) for the choice of the grid.
 
+### Names
+
+Every distribution has a `name`, used in its `repr` and in the messages of the library. The default is the name of the class, and transforms build theirs from their baseline. `rename` sets another one and returns the distribution:
+
+```python
+from stats_toolbox.transforms import Bounds, TruncatedDistribution
+
+dist = Normal(mean=[0.0, 1.0, 2.0], std=1.0)
+dist.name  # "Normal"
+TruncatedDistribution(dist, Bounds(lower=0.0)).name  # "Truncated Normal"
+dist.rename("Demand")
+repr(dist)  # "Demand of shape (3,)"
+```
+
 ## 6. Good practices
 
 1. **Print `dist.shape` first.** Most shape errors come from a wrong assumption about it. In a notebook, check it before the first evaluation.
@@ -181,7 +195,7 @@ See [convolution.md](convolution.md) for the choice of the grid.
 6. **Use `np.broadcast_shapes` to plan.** `np.broadcast_shapes(x.shape, dist.shape)` gives the output shape before you compute anything.
 7. **Mind the memory.** The output has `prod(out)` elements. Evaluating `n` points on a distribution of shape `(1000, 1000)` produces `n * 10^6` values. For `KDEDistribution`, intermediate memory is further multiplied by `n_samples`, so split large grids into chunks.
 8. **Do not squeeze.** Keep size-1 axes until the end. Squeezing and re-adding axes is the main way to misalign them.
-9. **Build a new distribution to change it.** Distributions are immutable, and `mean` and `var` are read-only: copy them before modifying.
+9. **Build a new distribution to change it.** Distributions are immutable, except for their name, and `mean` and `var` are read-only: copy them before modifying.
 10. **Pass floats.** Integer inputs are converted, but passing `float64` avoids surprises and extra copies.
 
 ## 7. Troubleshooting
@@ -192,7 +206,7 @@ See [convolution.md](convolution.md) for the choice of the grid.
 | Output of shape `(m,)` instead of `(n, m)` | `n == m`, so `x` was read as one point per distribution |
 | Output with `dist.shape` for a scalar input | Expected: the output always contains `dist.shape` |
 | `InvalidArgumentError` at construction | A parameter is outside its domain: non finite, or non positive where it must be positive |
-| `AttributeError` when assigning an attribute | Distributions are immutable: build a new one |
+| `AttributeError` when assigning an attribute | Distributions are immutable (except for their name): build a new one |
 | `UnsupportedOperationError` "`<op>` is not available for `<Class>`" | The distribution does not provide this operation, for example `icdf` of a `KDEDistribution` or `cf` of a `Beta` |
 
 ## 8. Out of scope

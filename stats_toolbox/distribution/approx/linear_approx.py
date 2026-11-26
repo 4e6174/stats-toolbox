@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import ClassVar, Literal
 
 import numpy as np
 from numpy.typing import NDArray
@@ -44,6 +44,8 @@ class LinearApproxDistribution(PlaceholderDistribution):
     Args:
         shape (Shape): Shape of the distribution.
     """
+
+    _cls_default_name: ClassVar[str] = "Linear Approximation"
 
     def set_method(  # type: ignore[override]  # grids instead of a function
         self,

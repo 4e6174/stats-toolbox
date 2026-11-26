@@ -18,6 +18,8 @@ from stats_toolbox.typing import (
     Value,
 )
 
+MAX_NAMES_SHOWN = 3  # components listed in the default name
+
 
 class MixtureDistribution(Distribution):
     """Weighted mixture of K distributions.
@@ -58,6 +60,14 @@ class MixtureDistribution(Distribution):
             + [self.weights.shape[:-1]],
             labels + ["weights"],
         )
+
+    @property
+    def default_name(self) -> str:
+        names = [distrib.name for distrib in self.distributions]
+        if len(names) > MAX_NAMES_SHOWN:
+            hidden = len(names) - MAX_NAMES_SHOWN
+            names = names[:MAX_NAMES_SHOWN] + [f"... (+{hidden})"]
+        return f"Mixture of {', '.join(names)}"
 
     @property
     def distributions(self) -> tuple[Distribution, ...]:

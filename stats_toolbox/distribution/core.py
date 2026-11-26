@@ -10,6 +10,7 @@ from stats_toolbox._numpy_engine.checks import (
     check_shapes,
 )
 from stats_toolbox._numpy_engine.utils import append_unit_axes
+from stats_toolbox.distribution.naming import NamingMixin
 from stats_toolbox.distribution.utils import as_rng
 from stats_toolbox.errors import InvalidArgumentError, UnsupportedOperationError
 from stats_toolbox.typing import (
@@ -24,7 +25,7 @@ from stats_toolbox.typing import (
 )
 
 
-class Distribution(ABC):
+class Distribution(NamingMixin, ABC):
     """Probability distribution.
 
     An instance can hold an array of independent distributions of shape `shape`, against which the arguments
@@ -32,6 +33,9 @@ class Distribution(ABC):
 
     Subclasses implement shape, mean, var and the private methods _pdf, _cdf, _icdf and _cf.
     """
+
+    def __repr__(self) -> str:
+        return f"{self.name} with shape {self.shape}"
 
     @property
     @abstractmethod

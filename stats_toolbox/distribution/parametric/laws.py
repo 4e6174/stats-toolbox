@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import numpy as np
 from scipy.special import (
     betainc,
@@ -40,6 +42,8 @@ class Exponential(ParametricDistribution):
         mean (BroadcastableFloat): Mean (inverse of the rate), strictly positive.
     """
 
+    _cls_default_name: ClassVar[str] = "Exponential"
+
     def __init__(self, mean: BroadcastableFloat):
         self._params = Parameters({labels.MEAN: mean}, positive=[labels.MEAN])
 
@@ -71,6 +75,8 @@ class Uniform(ParametricDistribution):
     Math:
         f(x) = 1
     """
+
+    _cls_default_name: ClassVar[str] = "Uniform"
 
     def __init__(self):
         self._params = Parameters({})
@@ -107,6 +113,8 @@ class Normal(ParametricDistribution):
         mean (BroadcastableFloat): Mean.
         std (BroadcastableFloat): Standard deviation, strictly positive.
     """
+
+    _cls_default_name: ClassVar[str] = "Normal"
 
     def __init__(self, mean: BroadcastableFloat, std: BroadcastableFloat):
         self._params = Parameters(
@@ -147,6 +155,8 @@ class Gamma(ParametricDistribution):
         alpha (BroadcastableFloat): Shape parameter, strictly positive.
         theta (BroadcastableFloat): Scale parameter (not rate), strictly positive.
     """
+
+    _cls_default_name: ClassVar[str] = "Gamma"
 
     def __init__(self, alpha: BroadcastableFloat, theta: BroadcastableFloat):
         self._params = Parameters(
@@ -199,6 +209,8 @@ class Beta(ParametricDistribution):
         alpha (BroadcastableFloat): First shape parameter, strictly positive.
         beta (BroadcastableFloat): Second shape parameter, strictly positive.
     """
+
+    _cls_default_name: ClassVar[str] = "Beta"
 
     def __init__(self, alpha: BroadcastableFloat, beta: BroadcastableFloat):
         self._params = Parameters(
