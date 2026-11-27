@@ -1,4 +1,4 @@
-from typing import ClassVar
+from typing import ClassVar, Self
 
 import numpy as np
 from scipy.special import (
@@ -15,11 +15,14 @@ from scipy.special import (
 )
 
 from stats_toolbox import labels
+from stats_toolbox._numpy_engine.checks import check_sufficient_size
 from stats_toolbox.distribution.core import support
+from stats_toolbox.distribution.fit import FitMixin
 from stats_toolbox.distribution.parametric.core import (
     Parameters,
     ParametricDistribution,
 )
+from stats_toolbox.distribution.utils import check_domain, check_finite, read_only_array
 from stats_toolbox.errors import UnsupportedOperationError
 from stats_toolbox.typing import (
     BroadcastableFloat,
@@ -32,20 +35,43 @@ from stats_toolbox.typing import (
 
 
 @support(lower=0.0)
-class Exponential(ParametricDistribution):
+class Exponential(FitMixin, ParametricDistribution):
     """Exponential distribution on [0, +inf).
 
     Math:
         f(x) = exp(-x / mean) / mean
 
     Args:
-        mean (BroadcastableFloat): Mean (inverse of the rate), strictly positive.
+        mean (BroadcastableFloat | None): Mean (inverse of the rate), strictly positive. If omitted, the
+            distribution is not fitted: call fit before use.
     """
 
     _cls_default_name: ClassVar[str] = "Exponential"
 
-    def __init__(self, mean: BroadcastableFloat):
+    def __init__(self, mean: BroadcastableFloat | None = None):
+        if mean is None:
+            return
         self._params = Parameters({labels.MEAN: mean}, positive=[labels.MEAN])
+        self._set_fitted()
+
+    def fit(self, samples: Value) -> Self:
+        """Fit by maximum likelihood, the mean being the empirical mean.
+
+        Args:
+            samples (Value): Observed samples, non negative. Shape (n_samples, *shape).
+
+        Returns:
+            Self: The fitted distribution.
+        """
+        samples = read_only_array(samples)
+        check_sufficient_size(samples, axis=0, min_size=1)
+        check_finite("samples", samples)
+        check_domain("samples", samples, samples >= 0, "non negative")
+        self._params = Parameters(
+            {labels.MEAN: samples.mean(axis=0)}, positive=[labels.MEAN]
+        )
+        self._set_fitted()
+        return self
 
     @property
     def _mean(self) -> BroadcastableFloat:
