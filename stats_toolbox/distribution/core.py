@@ -37,6 +37,9 @@ class Distribution(NamingMixin, ABC):
     def __repr__(self) -> str:
         return f"{self.name} with shape {self.shape}"
 
+    def _check_ready(self) -> None:
+        """Hook called before the public operations, raising if the distribution cannot be used yet."""
+
     @property
     @abstractmethod
     def shape(self) -> Shape:
@@ -100,6 +103,7 @@ class Distribution(NamingMixin, ABC):
         self, method: Callable[[NDArray[np.float64]], NDArray], x: NDArray
     ) -> NDArray | np.generic:
         """Broadcast x against the distribution shape, apply a private method on it and return a writable result."""
+        self._check_ready()
         x = np.asarray(x, dtype=np.float64)
         out = broadcast_with_shape((x.shape, self.shape), ("input", "distrib"))
         res = np.asarray(method(np.broadcast_to(x, out)))
@@ -135,6 +139,7 @@ class Distribution(NamingMixin, ABC):
         Returns:
             Value: Samples, along a new first axis of size n.
         """
+        self._check_ready()
         return self.sample_broadcast(n, self.shape, rng)
 
     def sample_broadcast(self, n: int, shape: Shape, rng: RngLike = None) -> Value:
@@ -148,6 +153,7 @@ class Distribution(NamingMixin, ABC):
         Returns:
             Value: Samples. Shape (n, *shape).
         """
+        self._check_ready()
         check_shapes(self.shape, shape, mode="broadcast_to")
         u = as_rng(rng).uniform(size=(n, *shape))
         try:

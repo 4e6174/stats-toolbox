@@ -70,6 +70,7 @@ class ParametricDistribution(Distribution):
     @property
     def params(self) -> Parameters:
         """Parameters of the distribution."""
+        self._check_ready()
         return self._params
 
     @property
