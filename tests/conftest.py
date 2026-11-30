@@ -12,6 +12,7 @@ import pytest
 from stats_toolbox.convolution import FourierGrid, auto_grid, convolve
 from stats_toolbox.distribution import (
     Beta,
+    Dirac,
     Distribution,
     Exponential,
     Gamma,
@@ -62,6 +63,7 @@ class Case:
     make_params: Callable[[np.random.Generator, tuple], dict]
     methods: tuple[str, ...]  # provided among ALL_METHODS
     moments: bool  # whether mean and var are provided
+    random: bool = True  # False for a point mass: its samples never vary
     shapes: list[tuple] = field(default_factory=lambda: SHAPES)
     # Global consistency tests: [lower, upper] of the support, infinite bounds when unbounded, and interval
     # holding all the mass up to ~1e-12 for the parameters used. No mass: the case is not tested on them
@@ -153,6 +155,31 @@ CASES = [
         shapes=[()],
         support=(0.0, 1.0),
         mass=(0.0, 1.0),
+    ),
+    # Point mass: no pdf, the global consistency properties are tried on it
+    Case(
+        name="dirac",
+        factory=lambda p: Dirac(),
+        make_params=lambda rng, shape: {},
+        methods=("cdf", "icdf", "cf"),
+        moments=True,
+        random=False,
+        shapes=[()],
+        support=(0.0, 0.0),
+        mass=(0.0, 0.0),
+    ),
+    # Batch of point masses: atoms at random locations
+    Case(
+        name="affine_dirac",
+        factory=lambda p: AffineTransformationDistribution(
+            Dirac(), loc=p["loc"], scale=1.0
+        ),
+        make_params=lambda rng, shape: {
+            "loc": np.asarray(rng.uniform(-2, 2, size=shape))
+        },
+        methods=("cdf", "icdf", "cf"),
+        moments=True,
+        random=False,
     ),
     # The mass beyond 100 is ~5e-17 in the worst case alpha = 5, theta = 2
     Case(

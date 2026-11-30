@@ -148,7 +148,10 @@ def _evaluate_on_grid(
         try:
             evaluated = getattr(dist, method)(points)
         except UnsupportedOperationError as error:
-            hint = "convolve with via='pdf' instead" if method == "cf" else ""
+            hint = {
+                "cf": "convolve with via='pdf' instead",
+                "pdf": "convolve with via='cf' instead",
+            }.get(method, "")
             raise UnsupportedOperationError.of(method, dist, hint) from error
         values.append(np.broadcast_to(evaluated, (n, *shape)))
     return np.stack(values, axis=1)

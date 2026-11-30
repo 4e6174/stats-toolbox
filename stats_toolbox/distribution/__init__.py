@@ -3,6 +3,7 @@ from stats_toolbox.distribution.core import Distribution, as_grid_points
 from stats_toolbox.distribution.non_parametric import KDEDistribution
 from stats_toolbox.distribution.parametric import (
     Beta,
+    Dirac,
     Exponential,
     Gamma,
     Normal,
@@ -12,6 +13,7 @@ from stats_toolbox.distribution.special import PlaceholderDistribution
 
 __all__: list[str] = [
     "Beta",
+    "Dirac",
     "Distribution",
     "Exponential",
     "Gamma",

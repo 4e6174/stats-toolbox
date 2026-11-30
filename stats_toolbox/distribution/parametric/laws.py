@@ -103,6 +103,43 @@ class Uniform(ParametricDistribution):
         return np.exp(0.5j * t) * np.sinc(t / (2 * np.pi))
 
 
+class Dirac(ParametricDistribution):
+    """Point mass at 0: X = 0 almost surely. Use AffineTransformationDistribution to move the atom.
+
+    The density is not available, use the cdf or the characteristic function.
+
+    Math:
+        P(X = 0) = 1
+    """
+
+    _cls_default_name: ClassVar[str] = "Dirac"
+
+    def __init__(self):
+        self._params = Parameters({})
+
+    @property
+    def _mean(self) -> BroadcastableFloat:
+        return 0.0
+
+    @property
+    def _var(self) -> BroadcastableFloat:
+        return 0.0
+
+    def _pdf(self, x: Value) -> Density:
+        raise UnsupportedOperationError.of("pdf", self, "point mass, use cdf or cf")
+
+    def _cdf(self, x: Value) -> Probability:
+        # Right-continuous: P(X <= x)
+        return np.where(x >= 0, 1.0, 0.0)
+
+    def _icdf(self, x: Probability) -> Value:
+        # Generalized inverse inf{x : F(x) >= p}, 0 on [0, 1]
+        return np.zeros_like(x)
+
+    def _cf(self, t: Frequency) -> CharacteristicValue:
+        return np.ones_like(t, dtype=np.complex128)
+
+
 class Normal(ParametricDistribution):
     """Normal (gaussian) distribution.
 
