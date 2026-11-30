@@ -1,0 +1,81 @@
+"""
+Values of the fits: estimators against their definition.
+"""
+
+import numpy as np
+import pytest
+
+from stats_toolbox.distribution import Exponential, KDEDistribution, Normal
+from stats_toolbox.errors import NotFittedError
+
+
+def test_normal_fit_is_maximum_likelihood():
+    """The fitted Normal has the empirical mean and the biased empirical std, and maximizes the log-likelihood:
+    the likelihood is lower at nearby parameters."""
+    samples = np.random.default_rng(0).normal([[1.0, -2.0]], [[0.5, 3.0]], (50, 2))
+    fitted = Normal().fit(samples)
+    assert fitted.is_fitted
+    np.testing.assert_allclose(fitted.mean, samples.mean(axis=0), rtol=1e-14)
+    np.testing.assert_allclose(fitted.var, samples.var(axis=0), rtol=1e-14)
+
+    def log_likelihood(dist):
+        return np.log(dist.pdf(samples)).sum(axis=0)
+
+    for dmean, dstd in ((0.05, 0.0), (-0.05, 0.0), (0.0, 0.05), (0.0, -0.05)):
+        nearby = Normal(fitted.mean + dmean, np.sqrt(fitted.var) + dstd)
+        assert (log_likelihood(fitted) > log_likelihood(nearby)).all()
+
+
+def test_exponential_fit_is_maximum_likelihood():
+    """The fitted Exponential has the empirical mean, and maximizes the log-likelihood: the likelihood is lower at
+    nearby parameters."""
+    samples = np.random.default_rng(0).exponential([[0.5, 3.0]], (50, 2))
+    fitted = Exponential().fit(samples)
+    assert fitted.is_fitted
+    np.testing.assert_allclose(fitted.mean, samples.mean(axis=0), rtol=1e-14)
+
+    def log_likelihood(dist):
+        return np.log(dist.pdf(samples)).sum(axis=0)
+
+    for dmean in (0.05, -0.05):
+        nearby = Exponential(fitted.mean + dmean)
+        assert (log_likelihood(fitted) > log_likelihood(nearby)).all()
+
+
+def test_kde_fit_uses_scotts_rule():
+    """Without kernel_std, the bandwidth is 1.06 * s * n^(-1/5), and fit gives the same KDE as the constructor."""
+    samples = np.random.default_rng(0).normal(size=(40, 3))
+    expected = 1.06 * samples.std(axis=0, ddof=1) * 40 ** (-1 / 5)
+    fitted = KDEDistribution().fit(samples)
+    np.testing.assert_allclose(fitted.kernel_std, expected, rtol=1e-14)
+    np.testing.assert_array_equal(
+        fitted.pdf(0.3), KDEDistribution(samples, expected).pdf(0.3)
+    )
+    np.testing.assert_array_equal(
+        KDEDistribution(samples).kernel_std, fitted.kernel_std
+    )
+
+
+def test_unfitted_distribution_raises_until_fit():
+    """An empty distribution raises NotFittedError on every public operation, and none after fit. Tested on a
+    Normal, the check being shared by all the distributions that can be fitted."""
+    dist = Normal()
+    assert not dist.is_fitted
+    operations = [
+        lambda: dist.pdf(0.0),
+        lambda: dist.cdf(0.0),
+        lambda: dist.icdf(0.5),
+        lambda: dist.cf(0.0),
+        lambda: dist.sample(3),
+        lambda: dist.shape,
+        lambda: dist.mean,
+        lambda: dist.var,
+    ]
+    for operation in operations:
+        with pytest.raises(NotFittedError):
+            operation()
+
+    dist.fit(np.arange(5.0))
+    assert dist.is_fitted
+    for operation in operations:
+        operation()
