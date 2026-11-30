@@ -15,6 +15,8 @@ Everything works on batches: a distribution object holds an array of independent
 - `LinearApproxDistribution`: distribution defined by piecewise linear approximations on grids
 - `PlaceholderDistribution`: empty distribution created from its shape, whose methods (`pdf`, `cdf`, `icdf`, `cf`) and properties (`mean`, `var`) you set yourself, for example to wrap a function or build a test double
 
+`Normal`, `Exponential` and `KDEDistribution` can be created empty and fitted in place on observed samples with `fit`, see [Fitting distributions](docs/fit.md).
+
 **Transforms** (`stats_toolbox.transforms`) build a new distribution from existing ones.
 
 - `AffineTransformationDistribution`: `aX + b`
@@ -84,9 +86,27 @@ laws = [Normal(mean=2.0, std=1.0), Exponential(mean=1.5)]
 automatic = convolve(laws, auto_grid(laws))
 ```
 
+Fitting on observed samples, of shape `(n_samples, *shape)`:
+
+```python
+from stats_toolbox.distribution import KDEDistribution
+
+samples = np.random.default_rng(0).normal(
+    loc=[0.0, 3.0], scale=[1.0, 2.0], size=(500, 2)
+)
+fitted = Normal().fit(
+    samples
+)  # maximum likelihood: fit modifies the distribution and returns it
+fitted.mean  # close to [0, 3]
+kde = KDEDistribution(kernel_std=0.3).fit(
+    samples
+)  # bandwidth chosen by hand instead of Scott's rule
+```
+
 ## Documentation
 
 - [Working with distribution shapes](docs/broadcasting.md): the broadcasting rule, recipes and good practices
 - [Sums of independent variables](docs/convolution.md): choice of the grid, accuracy, advanced API on arrays
 - [Piecewise linear interpolation](docs/linear_interpolation.md): grids, exactness, repeated values for icdfs, shapes
+- [Fitting distributions](docs/fit.md): distributions that can be fitted on samples, estimators, rules and errors
 - [Tests](docs/tests.md): organization of the tests, and what to write when adding a distribution
