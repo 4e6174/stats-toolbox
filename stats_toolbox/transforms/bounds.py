@@ -112,6 +112,9 @@ class BoundedDistribution(Distribution):
 class TruncatedDistribution(BoundedDistribution):
     """Distribution of X conditioned on lower <= X <= upper. The mean and variance are not available.
 
+    For a baseline with atoms, conditions on lower < X <= upper: an atom at lower is excluded, an atom at upper
+    is kept.
+
     Args:
         distribution (Distribution): Baseline distribution X, with a positive probability mass within the bounds.
         bounds (Bounds): Bounds of the conditioning.

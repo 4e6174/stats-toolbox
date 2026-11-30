@@ -16,9 +16,11 @@ def cases_with(
     bounded_below: bool = False,
     ndims: tuple[int, ...] | None = None,
     require_mass: bool = True,
+    random: bool = False,
 ) -> list:
     """One pytest.param (case, shape) per shape of each case tested on the global consistency, providing
-    `methods`, and the moments or a support bounded below if asked. ndims restricts the shapes to these numbers of
+    `methods`, and the moments or a support bounded below if asked. random=True excludes the point masses, whose
+    samples never vary. ndims restricts the shapes to these numbers of
     dimensions. require_mass=False also includes the cases without mass, tested on shapes and broadcasting only"""
     return [
         pytest.param((case, shape), id=f"{case.name}-shape{shape}")
@@ -27,6 +29,7 @@ def cases_with(
         and set(methods).issubset(case.methods)
         and (not moments or case.moments)
         and (not bounded_below or np.isfinite(case.support[0]))
+        and (not random or case.random)
         for shape in case.shapes
         if ndims is None or len(shape) in ndims
     ]
@@ -178,7 +181,7 @@ class TestSampling:
     N_INDEPENDENCE = 20_000
 
     # Without the shape (3, 4): sampling 1.2 million points is slow (Beta), and the shapes are tested elsewhere
-    @on_cases(moments=True, ndims=(0, 1))
+    @on_cases(moments=True, ndims=(0, 1), random=True)
     def test_moments_match_samples(self, built):
         """mean and var match the empirical moments of a large sample, within 5 standard errors."""
         n = 100_000
@@ -198,7 +201,7 @@ class TestSampling:
 
     # Cases without mass included: the cases enlarged by their bounds or weights are the most exposed to correlated
     # copies. Shape () excluded: a single element has no pair
-    @on_cases(ndims=(1, 2), require_mass=False)
+    @on_cases(ndims=(1, 2), require_mass=False, random=True)
     def test_elements_are_independent(self, built):
         """sample(n) draws the elements of the distribution independently of each other: every pair of elements is
         uncorrelated."""

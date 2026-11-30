@@ -199,6 +199,8 @@ def test_sample_is_reproducible(built: Built):
         built.dist.sample_broadcast(7, shape, rng=0),
         built.dist.sample_broadcast(7, shape, rng=0),
     )
+    if not built.case.random:
+        return
     rng = np.random.default_rng(0)
     assert not np.array_equal(
         built.dist.sample(7, rng=rng), built.dist.sample(7, rng=rng)
