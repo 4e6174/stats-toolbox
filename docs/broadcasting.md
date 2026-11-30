@@ -207,7 +207,7 @@ repr(dist)  # "Demand of shape (3,)"
 | Output with `dist.shape` for a scalar input | Expected: the output always contains `dist.shape` |
 | `InvalidArgumentError` at construction | A parameter is outside its domain: non finite, or non positive where it must be positive |
 | `AttributeError` when assigning an attribute | Distributions are immutable (except for their name): build a new one |
-| `UnsupportedOperationError` "`<op>` is not available for `<Class>`" | The distribution does not provide this operation, for example `icdf` of a `KDEDistribution` or `cf` of a `Beta` |
+| `UnsupportedOperationError` "`<op>` is not available for `<Class>`" | The distribution does not provide this operation, for example `icdf` of a `KDEDistribution`, `cf` of a `Beta` or `pdf` of a `Dirac` |
 
 ## 8. Out of scope
 

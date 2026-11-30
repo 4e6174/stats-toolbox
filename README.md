@@ -10,7 +10,7 @@ Everything works on batches: a distribution object holds an array of independent
 
 **Distributions** (`stats_toolbox.distribution`). All share one interface: `pdf`, `cdf`, `icdf`, `cf`, `mean`, `var` and `sample`, with seed control through `rng`.
 
-- Parametric laws: `Normal`, `Exponential`, `Gamma`, `Beta`, `Uniform`
+- Parametric laws: `Normal`, `Exponential`, `Gamma`, `Beta`, `Uniform`, `Dirac`
 - `KDEDistribution`: gaussian kernel density estimate from observed samples
 - `LinearApproxDistribution`: distribution defined by piecewise linear approximations on grids
 - `PlaceholderDistribution`: empty distribution created from its shape, whose methods (`pdf`, `cdf`, `icdf`, `cf`) and properties (`mean`, `var`) you set yourself, for example to wrap a function or build a test double

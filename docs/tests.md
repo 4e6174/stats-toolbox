@@ -32,6 +32,7 @@ Each folder answers one question:
 | `make_params` | Draws the parameters for a given shape, from a seeded generator |
 | `methods` | Methods provided, among `pdf`, `cdf`, `icdf`, `cf` |
 | `moments` | Whether `mean` and `var` are provided |
+| `random` | `False` for a point mass, whose samples never vary: excluded from the sampling properties that need variability (moments against samples, independence of elements) |
 | `shapes` | Shapes tested, `()`, `(3,)` and `(3, 4)` by default |
 | `support` | `[lower, upper]` of the support, infinite bounds when unbounded |
 | `mass` | Interval holding all the mass, up to ~1e-12, for the parameters drawn. `None` excludes the case from the global consistency tests |
