@@ -80,11 +80,15 @@ class AffineTransformationDistribution(Distribution):
 
     @property
     def mean(self) -> BroadcastableFloat:
-        return self.scale * self.baseline_distribution.mean + self.loc
+        # Read-only view: copy before modifying
+        mean = self.scale * self.baseline_distribution.mean + self.loc
+        return np.broadcast_to(mean, self.shape)[()]
 
     @property
     def var(self) -> BroadcastableFloat:
-        return (self.scale**2) * self.baseline_distribution.var
+        # Read-only view: copy before modifying
+        var = (self.scale**2) * self.baseline_distribution.var
+        return np.broadcast_to(var, self.shape)[()]
 
     def _pdf(self, x: Value) -> Density:
         return self.baseline_distribution.pdf((x - self.loc) / self.scale) / np.abs(
@@ -92,7 +96,11 @@ class AffineTransformationDistribution(Distribution):
         )
 
     def _cdf(self, x: Value) -> Probability:
-        cdf = self.baseline_distribution.cdf((x - self.loc) / self.scale)
+        y = (x - self.loc) / self.scale
+        # scale < 0: P(X >= y) = 1 - P(X < y), and P(X < y) is the cdf at the float just below y,
+        # exact for a baseline with atoms
+        y_left = np.where(self.scale > 0, y, np.nextafter(y, -np.inf))
+        cdf = self.baseline_distribution.cdf(y_left)
         return np.where(self.scale > 0, cdf, 1 - cdf)
 
     def _icdf(self, x: Probability) -> Value:
