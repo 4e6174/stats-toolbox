@@ -23,7 +23,7 @@ from stats_toolbox.distribution.parametric.core import (
     ParametricDistribution,
 )
 from stats_toolbox.distribution.utils import check_domain, check_finite, read_only_array
-from stats_toolbox.errors import UnsupportedOperationError
+from stats_toolbox.errors import InvalidArgumentError, UnsupportedOperationError
 from stats_toolbox.typing import (
     BroadcastableFloat,
     CharacteristicValue,
@@ -166,23 +166,56 @@ class Dirac(ParametricDistribution):
         return np.ones_like(t, dtype=np.complex128)
 
 
-class Normal(ParametricDistribution):
+class Normal(FitMixin, ParametricDistribution):
     """Normal (gaussian) distribution.
 
     Math:
         f(x) = exp(-(x - mean)^2 / (2 * std^2)) / (std * sqrt(2 * pi))
 
     Args:
-        mean (BroadcastableFloat): Mean.
-        std (BroadcastableFloat): Standard deviation, strictly positive.
+        mean (BroadcastableFloat | None): Mean. If omitted along with std, the distribution is not fitted: call
+            fit before use.
+        std (BroadcastableFloat | None): Standard deviation, strictly positive. If omitted along with mean, the
+            distribution is not fitted: call fit before use.
     """
 
     _cls_default_name: ClassVar[str] = "Normal"
 
-    def __init__(self, mean: BroadcastableFloat, std: BroadcastableFloat):
+    def __init__(
+        self,
+        mean: BroadcastableFloat | None = None,
+        std: BroadcastableFloat | None = None,
+    ):
+        if mean is None and std is None:
+            return
+        if mean is None or std is None:
+            raise InvalidArgumentError(
+                "mean and std must be given together, or both omitted to fit the distribution"
+            )
         self._params = Parameters(
             {labels.MEAN: mean, labels.STD: std}, positive=[labels.STD]
         )
+        self._set_fitted()
+
+    def fit(self, samples: Value) -> Self:
+        """Fit by maximum likelihood: the mean is the empirical mean, the std the empirical standard deviation
+        (biased estimator, normalized by n).
+
+        Args:
+            samples (Value): Observed samples, not all equal. Shape (n_samples, *shape).
+
+        Returns:
+            Self: The fitted distribution.
+        """
+        samples = read_only_array(samples)
+        check_sufficient_size(samples, axis=0, min_size=2)
+        check_finite("samples", samples)
+        self._params = Parameters(
+            {labels.MEAN: samples.mean(axis=0), labels.STD: samples.std(axis=0)},
+            positive=[labels.STD],
+        )
+        self._set_fitted()
+        return self
 
     @property
     def _mean(self) -> BroadcastableFloat:
