@@ -31,3 +31,7 @@ class UnsupportedOperationError(StatsToolboxError, NotImplementedError):
         """Error with the message '<operation> is not available for <class of obj>', followed by the hint if any"""
         message = f"{operation} is not available for {type(obj).__name__}"
         return cls(f"{message}: {hint}" if hint else message)
+
+
+class NotFittedError(StatsToolboxError, RuntimeError):
+    """Error raised when an object that must be fitted is used before fit."""
