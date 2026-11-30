@@ -5,9 +5,12 @@ Tested on small explicit parameters, without the catalog of conftest.
 """
 
 import numpy as np
+import pytest
 
+from stats_toolbox.convolution import FourierGrid, convolve
 from stats_toolbox.distribution import (
     Beta,
+    Dirac,
     Exponential,
     Gamma,
     KDEDistribution,
@@ -26,6 +29,26 @@ from stats_toolbox.transforms import (
 def leading(values) -> np.ndarray:
     """Points on a leading axis, shared by all the elements of a distribution of two dimensions"""
     return np.asarray(values, dtype=np.float64).reshape(-1, 1, 1)
+
+
+# Dirac
+
+
+def test_dirac_samples_are_zero():
+    """Every sample of a point mass at 0 is 0."""
+    np.testing.assert_array_equal(Dirac().sample(100, rng=0), 0)
+
+
+def test_convolution_with_dirac_shifts_the_other_law():
+    """Normal(m, s) + atom at b is Normal(m + b, s), at the grid points."""
+    m, s, b = np.array([-1.0, 0.0, 2.0]), np.array([0.5, 1.0, 1.5]), 0.7
+    grid = FourierGrid(x0=-15.0, dx=0.02, n=2**11)
+    shifted = AffineTransformationDistribution(Dirac(), loc=b, scale=1.0)
+    total = convolve([Normal(m, s), shifted], grid, via="cf")
+    x = grid.x[:, None]
+    np.testing.assert_allclose(
+        total.pdf(x), Normal(m + b, s).pdf(x), rtol=1e-6, atol=1e-8
+    )
 
 
 # Exponential
@@ -234,6 +257,20 @@ def test_censored_samples_hit_bounds():
 
 
 # Affine transformation
+
+
+def test_affine_negative_scale_keeps_atoms():
+    """For a baseline with atoms, P(aX + b <= b) = 1 for a < 0: the cdf at an atom is 1, for a Dirac and at the
+    bounds of a censored distribution."""
+    flipped = AffineTransformationDistribution(Dirac(), loc=2.0, scale=-1.0)
+    assert flipped.cdf(2.0) == 1.0
+    assert flipped.cdf(np.nextafter(2.0, -np.inf)) == 0.0
+    a, b = CENSORED_LOWER, CENSORED_UPPER
+    censored = CensoredDistribution(Normal(0.0, 1.0), Bounds(a, b))
+    flipped = AffineTransformationDistribution(censored, loc=0.0, scale=-1.0)
+    # -X is censored on [-b, -a]: the atom at the lower bound -b has mass 1 - F(b)
+    assert flipped.cdf(-b) == pytest.approx(1 - Normal(0.0, 1.0).cdf(b), abs=1e-15)
+    assert flipped.cdf(-a) == 1.0
 
 
 def test_affine_normal_is_normal():
