@@ -130,6 +130,8 @@ Normal(mean=np.zeros((3, 1)), std=np.ones((1, 4))).shape  # (3, 4)
 
 Parameters can be scalars, lists or arrays, and are converted to `float64`. They are checked at construction: a non finite value, or a non positive value where the parameter must be positive (`std`, shape parameters...), raises an `InvalidArgumentError`. `dist.mean` and `dist.var` always have the shape `dist.shape`, and are read-only.
 
+A subclass of `Distribution` implements `_mean` and `_var`, like `_pdf` or `_cdf`, and may return any value broadcastable to `shape`: the public `mean` and `var` convert it to `float64` and broadcast it to `shape`, as a numpy scalar for the shape `()`.
+
 Distributions are immutable: their parameters and numerical attributes cannot be changed after construction. Build a new distribution instead. The only thing that can be changed is the name, see below. `LinearApproxDistribution` is the exception, and is filled through its `set_*` methods.
 
 ### Standard distributions
