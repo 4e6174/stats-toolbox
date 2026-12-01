@@ -36,15 +36,15 @@ class PlaceholderDistribution(Distribution):
     _cls_default_name: ClassVar[str] = "Special Placeholder"
 
     _methods: dict[str, Callable[[NDArray[np.float64]], NDArray]]
-    _mean: NDArray[np.float64] | None
-    _var: NDArray[np.float64] | None
+    _mean_value: NDArray[np.float64] | None
+    _var_value: NDArray[np.float64] | None
     _shape: Shape
 
     def __init__(self, shape: Shape):
         self._shape = tuple(shape)
         self._methods = {}
-        self._mean = None
-        self._var = None
+        self._mean_value = None
+        self._var_value = None
 
     def set_method(
         self,
@@ -72,9 +72,9 @@ class PlaceholderDistribution(Distribution):
         check_shapes(value.shape, self.shape, mode="broadcast_to")
         match property:
             case "mean":
-                self._mean = value
+                self._mean_value = value
             case "var":
-                self._var = value
+                self._var_value = value
             case _:
                 raise InvalidArgumentError(f"Unknown property {property!r}")
 
@@ -83,16 +83,14 @@ class PlaceholderDistribution(Distribution):
         return self._shape
 
     @property
-    @check_attr_set("_mean")
-    def mean(self) -> BroadcastableFloat:
-        # Read-only view: copy before modifying
-        return np.broadcast_to(self._mean, self.shape)[()]
+    @check_attr_set("_mean_value")
+    def _mean(self) -> BroadcastableFloat:
+        return self._mean_value
 
     @property
-    @check_attr_set("_var")
-    def var(self) -> BroadcastableFloat:
-        # Read-only view: copy before modifying
-        return np.broadcast_to(self._var, self.shape)[()]
+    @check_attr_set("_var_value")
+    def _var(self) -> BroadcastableFloat:
+        return self._var_value
 
     def _call(self, method: str, x: NDArray[np.float64]) -> NDArray:
         """Apply the function set for a method, or raise UnsupportedOperationError if it is not set."""

@@ -142,11 +142,11 @@ class TruncatedDistribution(BoundedDistribution):
         return read_only_array(self.upper_cdf - self.lower_cdf)
 
     @property
-    def mean(self) -> BroadcastableFloat:
+    def _mean(self) -> BroadcastableFloat:
         raise UnsupportedOperationError.of("mean", self)
 
     @property
-    def var(self) -> BroadcastableFloat:
+    def _var(self) -> BroadcastableFloat:
         raise UnsupportedOperationError.of("var", self)
 
     def _pdf(self, x: Value) -> Density:
@@ -178,11 +178,11 @@ class CensoredDistribution(BoundedDistribution):
         return f"Censored {self.baseline_distribution.name}"
 
     @property
-    def mean(self) -> BroadcastableFloat:
+    def _mean(self) -> BroadcastableFloat:
         raise UnsupportedOperationError.of("mean", self)
 
     @property
-    def var(self) -> BroadcastableFloat:
+    def _var(self) -> BroadcastableFloat:
         raise UnsupportedOperationError.of("var", self)
 
     def _pdf(self, x: Value) -> Density:

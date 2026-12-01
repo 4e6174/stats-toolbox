@@ -47,6 +47,7 @@ Two ways to use the catalog:
 
 ## 3. Adding a distribution
 
+0. **Implement `_mean` and `_var`** (alongside `_pdf`, `_cdf`, `_icdf` and `_cf`), broadcastable to `shape`: `Distribution.mean` and `Distribution.var` take care of the cast and the broadcast. Raise `UnsupportedOperationError` there if a moment is not available.
 1. **Add a `Case` to `CASES`.** The interface and global consistency are then tested on it, without writing any test.
    - Choose parameters in a moderate range, and note it in a comment if it constrains `mass`.
    - Set `support` and `mass`. `mass` must hold all the mass for every parameter drawn: the integrals of the pdf are computed on it.

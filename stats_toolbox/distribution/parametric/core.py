@@ -78,16 +78,6 @@ class ParametricDistribution(Distribution):
         return self.params.shape
 
     @property
-    def mean(self) -> BroadcastableFloat:
-        # Read-only view: copy before modifying
-        return np.broadcast_to(self._mean, self.shape)[()]
-
-    @property
-    def var(self) -> BroadcastableFloat:
-        # Read-only view: copy before modifying
-        return np.broadcast_to(self._var, self.shape)[()]
-
-    @property
     @abstractmethod
     def _mean(self) -> BroadcastableFloat:
         """Mean, broadcastable to `shape`."""
