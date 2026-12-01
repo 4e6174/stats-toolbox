@@ -132,6 +132,10 @@ Parameters can be scalars, lists or arrays, and are converted to `float64`. They
 
 Distributions are immutable: their parameters and numerical attributes cannot be changed after construction. Build a new distribution instead. The only thing that can be changed is the name, see below. `LinearApproxDistribution` is the exception, and is filled through its `set_*` methods.
 
+### Standard distributions
+
+`Uniform` and `Dirac` have no parameter: they always have shape `()`, and `dist.mean` and `dist.var` are scalars. To batch them, move or rescale them with an `AffineTransformationDistribution` whose `loc` and `scale` broadcast.
+
 ### Non-parametric distributions
 
 | Class | Inputs | Distribution shape |

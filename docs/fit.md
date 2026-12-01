@@ -34,7 +34,7 @@ The samples have shape `(n_samples, *shape)`: the first axis indexes the observa
 | `Normal` | `fit(samples)` | Maximum likelihood: `mean` is the empirical mean, `std` the empirical standard deviation normalized by n (biased) | At least 2 samples, not all equal |
 | `KDEDistribution` | `fit(samples, kernel_std=None)` | The samples are kept, the bandwidth is `kernel_std` (the one given to `fit`, else the one kept by the distribution), or Scott's rule `1.06 * s * n^(-1/5)` (`s`: empirical std normalized by n - 1) | Given `kernel_std`: at least 1 sample. Scott's rule: at least 2 samples, not all equal |
 
-The other parametric laws (`Gamma`, `Beta`) have no closed form maximum likelihood estimator, and cannot be fitted yet. `Uniform` and `Dirac` have no parameter.
+The other parametric laws (`Gamma`, `Beta`) have no closed form maximum likelihood estimator, and cannot be fitted yet. The standard laws `Uniform` and `Dirac` have no parameter, there is nothing to fit.
 
 ## 3. Rules shared by the fits
 
