@@ -115,17 +115,17 @@ class MixtureDistribution(Distribution):
         return self._shape
 
     @property
-    def mean(self) -> BroadcastableFloat:
+    def _mean(self) -> BroadcastableFloat:
         return self._average_over_weights(
             [distrib.mean for distrib in self.distributions]
         )
 
     @property
-    def var(self) -> BroadcastableFloat:
+    def _var(self) -> BroadcastableFloat:
         intra_var = self._average_over_weights(
             [distrib.var for distrib in self.distributions]
         )
-        overall_mean = self.mean
+        overall_mean = self._mean
         extra_var = self._average_over_weights(
             [(distrib.mean - overall_mean) ** 2 for distrib in self.distributions]
         )

@@ -1,7 +1,5 @@
 from abc import abstractmethod
 
-import numpy as np
-
 from stats_toolbox.distribution.core import Distribution
 from stats_toolbox.typing import Shape
 
@@ -17,14 +15,6 @@ class StandardDistribution(Distribution):
     @property
     def shape(self) -> Shape:
         return ()
-
-    @property
-    def mean(self) -> float:
-        return np.float64(self._mean)
-
-    @property
-    def var(self) -> float:
-        return np.float64(self._var)
 
     @property
     @abstractmethod

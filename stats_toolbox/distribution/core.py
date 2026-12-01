@@ -31,7 +31,7 @@ class Distribution(NamingMixin, ABC):
     An instance can hold an array of independent distributions of shape `shape`, against which the arguments
     of the methods broadcast following numpy rules. An operation not available raises UnsupportedOperationError.
 
-    Subclasses implement shape, mean, var and the private methods _pdf, _cdf, _icdf and _cf.
+    Subclasses implement shape, the private properties _mean and _var and the private methods _pdf, _cdf, _icdf and _cf.
     """
 
     def __repr__(self) -> str:
@@ -46,14 +46,31 @@ class Distribution(NamingMixin, ABC):
         """Shape of the array of distributions."""
 
     @property
-    @abstractmethod
     def mean(self) -> BroadcastableFloat:
-        """Mean of the distribution."""
+        """Mean of the distribution. Shape `shape`, a numpy scalar if `shape` is ()."""
+        self._check_ready()
+        return self._evaluate_moment(self._mean)
+
+    @property
+    def var(self) -> BroadcastableFloat:
+        """Variance of the distribution. Shape `shape`, a numpy scalar if `shape` is ()."""
+        self._check_ready()
+        return self._evaluate_moment(self._var)
+
+    def _evaluate_moment(self, value: BroadcastableFloat) -> NDArray | np.generic:
+        """Cast a moment to float64 and broadcast it to the distribution shape."""
+        # Read-only view: copy before modifying
+        return np.broadcast_to(np.asarray(value, dtype=np.float64), self.shape)[()]
 
     @property
     @abstractmethod
-    def var(self) -> BroadcastableFloat:
-        """Variance of the distribution."""
+    def _mean(self) -> BroadcastableFloat:
+        """Mean, broadcastable to `shape`."""
+
+    @property
+    @abstractmethod
+    def _var(self) -> BroadcastableFloat:
+        """Variance, broadcastable to `shape`."""
 
     def pdf(self, x: Value) -> Density:
         """Probability density function.
@@ -64,7 +81,7 @@ class Distribution(NamingMixin, ABC):
         Returns:
             Density: Density at x.
         """
-        return self._evaluate(self._pdf, x)
+        return self._evaluate_method(self._pdf, x)
 
     def cdf(self, x: Value) -> Probability:
         """Cumulative distribution function P(X <= x).
@@ -75,7 +92,7 @@ class Distribution(NamingMixin, ABC):
         Returns:
             Probability: Cdf at x.
         """
-        return self._evaluate(self._cdf, x)
+        return self._evaluate_method(self._cdf, x)
 
     def icdf(self, x: Probability) -> Value:
         """Inverse cumulative distribution function (quantile function).
@@ -86,7 +103,7 @@ class Distribution(NamingMixin, ABC):
         Returns:
             Value: Quantiles of level x.
         """
-        return self._evaluate(self._icdf, x)
+        return self._evaluate_method(self._icdf, x)
 
     def cf(self, t: Frequency) -> CharacteristicValue:
         """Characteristic function E[exp(itX)].
@@ -97,9 +114,9 @@ class Distribution(NamingMixin, ABC):
         Returns:
             CharacteristicValue: Complex values at t.
         """
-        return self._evaluate(self._cf, t)
+        return self._evaluate_method(self._cf, t)
 
-    def _evaluate(
+    def _evaluate_method(
         self, method: Callable[[NDArray[np.float64]], NDArray], x: NDArray
     ) -> NDArray | np.generic:
         """Broadcast x against the distribution shape, apply a private method on it and return a writable result."""
@@ -174,7 +191,7 @@ def support(lower: float = -np.inf, upper: float = np.inf):
     def restrict_pdf(method):
         @wraps(method)
         def wrapper(self: Distribution, x: Value) -> Density:
-            # x is already broadcast to the output shape by Distribution._evaluate
+            # x is already broadcast to the output shape by Distribution._evaluate_method
             inside = method(self, np.clip(x, lower, upper))
             return np.where((x < lower) | (x > upper), 0.0, inside)
 

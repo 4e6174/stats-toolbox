@@ -129,11 +129,11 @@ class KDEDistribution(FitMixin, Distribution):
         return self.samples.shape[1:]
 
     @property
-    def mean(self) -> BroadcastableFloat:
+    def _mean(self) -> BroadcastableFloat:
         return self.samples.mean(axis=0)
 
     @property
-    def var(self) -> BroadcastableFloat:
+    def _var(self) -> BroadcastableFloat:
         return self.samples.var(axis=0) + self.kernel_std**2
 
     def _kernel_average(

@@ -79,16 +79,12 @@ class AffineTransformationDistribution(Distribution):
         return self._shape
 
     @property
-    def mean(self) -> BroadcastableFloat:
-        # Read-only view: copy before modifying
-        mean = self.scale * self.baseline_distribution.mean + self.loc
-        return np.broadcast_to(mean, self.shape)[()]
+    def _mean(self) -> BroadcastableFloat:
+        return self.scale * self.baseline_distribution.mean + self.loc
 
     @property
-    def var(self) -> BroadcastableFloat:
-        # Read-only view: copy before modifying
-        var = (self.scale**2) * self.baseline_distribution.var
-        return np.broadcast_to(var, self.shape)[()]
+    def _var(self) -> BroadcastableFloat:
+        return (self.scale**2) * self.baseline_distribution.var
 
     def _pdf(self, x: Value) -> Density:
         return self.baseline_distribution.pdf((x - self.loc) / self.scale) / np.abs(
