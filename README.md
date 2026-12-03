@@ -110,6 +110,7 @@ kde = KDEDistribution(kernel_std=0.3).fit(
 Notebooks in [notebooks/](notebooks/), run by the tests:
 
 - [Getting started](notebooks/01_getting_started.ipynb): distributions, batches, transformations, sampling, `relax` and fitting, on a tour of the main features
+- [Quality control of a machining line](notebooks/02_quality_control.ipynb): scrap rate of a mixture of good and worn tools, sorting (truncation) and wear alert threshold
 
 ## Documentation
 
