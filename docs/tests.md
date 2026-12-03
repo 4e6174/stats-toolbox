@@ -20,6 +20,7 @@ Each folder answers one question:
 | `test_numerical_computations/` | Are the values right, against a reference? | Values of the internal numpy engine (search, interpolation, Fourier, integration), of `convolve`, `auto_grid` and `convolution.arrays` against sums known in closed form, accuracy of LinearApprox against the Normal it discretizes, and its behavior outside its grids, estimators of the fits (`test_fit_computations.py`) |
 | `test_math/` | Are the methods consistent with each other, and does each distribution satisfy its defining identities? | `test_distribution_global_consistency.py`: global consistency, properties shared by all distributions, one class per method. `test_distribution_specific_properties.py`: one or two identities per distribution |
 | `test_docs.py` | Does the documentation run? | Runs the `python` blocks of `README.md` and `docs/*.md`, in order, in one namespace per file. A block opened with `` ```python notest `` is skipped |
+| `test_notebooks.py` | Do the example notebooks run? | Executes the notebooks of `notebooks/` in a fresh kernel, and their `assert` check the numerical results they present. Marked `notebooks`: exclude them with `-m "not notebooks"`. The executed copy is not written back |
 
 ## 2. The catalog of distributions
 
