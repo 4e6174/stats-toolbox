@@ -21,7 +21,7 @@ from stats_toolbox.distribution import (
     Normal,
     PlaceholderDistribution,
     Uniform,
-    generalize,
+    relax,
 )
 from stats_toolbox.transforms import (
     AffineTransformationDistribution,
@@ -100,12 +100,12 @@ def affine_params(rng, shape):
     }
 
 
-def generalized_normal_cdf(params: dict) -> Distribution:
-    """Normal known only by its cdf, completed by generalize: every other method and moment is approximated"""
+def relaxed_normal_cdf(params: dict) -> Distribution:
+    """Normal known only by its cdf, relaxed by relax: every other method and moment is approximated"""
     normal = Normal(params["mean"], params["std"])
     placeholder = PlaceholderDistribution(normal.shape)
     placeholder.set_method("cdf", normal.cdf)
-    return generalize(placeholder)
+    return relax(placeholder)
 
 
 def linear_approx(params: dict, per_element_grid: bool) -> LinearApproxDistribution:
@@ -298,10 +298,10 @@ CASES = [
         # Measured: 3.4e-3 on the derivative of the cdf (staircase), 1.5e-3 on the cf from the integral of the pdf
         precision=Precision(derivative_atol=1e-2, integral_atol=3e-3),
     ),
-    # Normal known only by its cdf: pdf, icdf, cf, mean and var come from generalize
+    # Normal known only by its cdf: pdf, icdf, cf, mean and var come from relax
     Case(
-        name="generalized_normal_cdf",
-        factory=generalized_normal_cdf,
+        name="relaxed_normal_cdf",
+        factory=relaxed_normal_cdf,
         make_params=normal_params,
         methods=ALL_METHODS,
         moments=True,

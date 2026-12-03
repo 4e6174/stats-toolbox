@@ -15,7 +15,7 @@ Everything works on batches: a distribution object holds an array of independent
 - `KDEDistribution`: gaussian kernel density estimate from observed samples
 - `LinearApproxDistribution`: distribution defined by piecewise linear approximations on grids
 - `PlaceholderDistribution`: empty distribution created from its shape, whose methods (`pdf`, `cdf`, `icdf`, `cf`) and properties (`mean`, `var`) you set yourself, for example to wrap a function or build a test double
-- `generalize`: completes a distribution with the methods and moments it does not provide, approximated on a grid, see [Completing a distribution](docs/generalize.md)
+- `relax`: continuous approximation of a distribution, whose methods and moments it does not provide are approximated on a grid, see [Relaxing a distribution](docs/relax.md)
 
 `Normal`, `Exponential` and `KDEDistribution` can be created empty and fitted in place on observed samples with `fit`, see [Fitting distributions](docs/fit.md).
 
@@ -111,5 +111,5 @@ kde = KDEDistribution(kernel_std=0.3).fit(
 - [Sums of independent variables](docs/convolution.md): choice of the grid, accuracy, advanced API on arrays
 - [Piecewise linear interpolation](docs/linear_interpolation.md): grids, exactness, repeated values for icdfs, shapes
 - [Fitting distributions](docs/fit.md): distributions that can be fitted on samples, estimators, rules and errors
-- [Completing a distribution](docs/generalize.md): `generalize`, approximating the methods and moments a distribution does not provide
+- [Relaxing a distribution](docs/relax.md): `relax`, approximating the methods and moments a distribution does not provide
 - [Tests](docs/tests.md): organization of the tests, and what to write when adding a distribution

@@ -1,4 +1,4 @@
-from stats_toolbox.distribution.approx import LinearApproxDistribution, generalize
+from stats_toolbox.distribution.approx import LinearApproxDistribution, relax
 from stats_toolbox.distribution.core import Distribution, as_grid_points
 from stats_toolbox.distribution.non_parametric import KDEDistribution
 from stats_toolbox.distribution.parametric import (
@@ -23,5 +23,5 @@ __all__: list[str] = [
     "StandardDistribution",
     "Uniform",
     "as_grid_points",
-    "generalize",
+    "relax",
 ]

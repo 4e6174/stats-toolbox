@@ -52,7 +52,7 @@ def _check_arguments(
     min_width: float,
     cf_padding: int,
 ) -> None:
-    """Raise InvalidArgumentError if an argument of generalize is out of its domain."""
+    """Raise InvalidArgumentError if an argument of relax is out of its domain."""
     if n_points < 2:
         raise InvalidArgumentError(f"n_points must be at least 2, got {n_points}")
     if not 0 < tail_mass < 1:
@@ -314,7 +314,7 @@ def _pivot(
     return F, f
 
 
-def generalize(
+def relax(
     dist: Distribution,
     *,
     n_points: int = 2**10,
@@ -323,7 +323,8 @@ def generalize(
     min_width: float = 1e-6,
     cf_padding: int = 16,
 ) -> PlaceholderDistribution:
-    """Complete a distribution: the methods and properties it lacks are approximated on a grid.
+    """Relax a distribution into a continuous approximation of itself: the methods and properties it lacks are
+    approximated on a grid.
 
     Those that dist provides are delegated to it unchanged. The others are built from a pivot (cdf and pdf on a
     regular grid covering all but tail_mass of the distribution) by piecewise linear interpolation, as
@@ -352,10 +353,10 @@ def generalize(
     available = _available(dist)
     if not available & set(METHODS):
         raise UnsupportedOperationError.of(
-            "generalize", dist, "at least one of pdf, cdf, icdf, cf is needed"
+            "relax", dist, "at least one of pdf, cdf, icdf, cf is needed"
         )
 
-    result = PlaceholderDistribution(dist.shape).rename(f"Generalized {dist.name}")
+    result = PlaceholderDistribution(dist.shape).rename(f"Relaxed {dist.name}")
     for method in METHODS:
         if method in available:
             result.set_method(method, getattr(dist, method))

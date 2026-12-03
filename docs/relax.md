@@ -1,53 +1,53 @@
-# Completing a distribution with `generalize`
+# Relaxing a distribution with `relax`
 
-`generalize` turns a distribution into a complete, continuous approximation of itself, with all of `pdf`, `cdf`, `icdf`, `cf`, `mean` and `var`. This note explains what it is for, then what is delegated, how the missing parts are built, the parameters and the errors.
+`relax` turns a distribution into a continuous approximation of itself, with all of `pdf`, `cdf`, `icdf`, `cf`, `mean` and `var`. This note explains what it is for, then what is delegated, how the missing parts are built, the parameters and the errors.
 
 ## Purpose
 
 Distributions do not all offer the same operations. Some have a quantity with no tractable analytic expression: a mixture has no `icdf`, a `Beta` no `cf` here, a point mass like `Dirac` no density, and a distribution wrapped from a single function (see `PlaceholderDistribution`) offers only that function. Yet the workflows of the toolbox expect more: sampling by inversion needs the `icdf`, `convolve` needs the `pdf` or the `cf`, a comparison of two laws may need their `cdf`.
 
-`generalize` fills these gaps. It samples the distribution on a regular grid covering almost all of its probability, then rebuilds every missing method from this grid by piecewise linear interpolation, so that the result can go anywhere a distribution is expected. What the distribution already provides is kept exactly, and only the rest is approximated.
+`relax` fills these gaps. It samples the distribution on a regular grid covering almost all of its probability, then rebuilds every missing method from this grid by piecewise linear interpolation, so that the result can go anywhere a distribution is expected. What the distribution already provides is kept exactly, and only the rest is approximated.
 
 **This has a price: mathematical precision is relaxed.** The approximated parts are piecewise linear functions on a finite grid, not the original expressions, and they are exact only up to the resolution of the grid. Increasing `n_points` improves them. The point mass shows the effect well:
 
 ```python
-from stats_toolbox.distribution import Dirac, generalize
+from stats_toolbox.distribution import Dirac, relax
 
-dirac = generalize(Dirac())
+dirac = relax(Dirac())
 dirac.icdf(0.3)  # 0.0, delegated: still exactly concentrated at 0
 dirac.pdf(1e-9)  # about 2.5e8: strictly positive, although 1e-9 is not 0
 dirac.pdf(1e-6)  # 0.0: the peak is a few 1e-9 wide
 ```
 
-A `Dirac` has no density and lives on the single point 0, so it puts no mass on 1e-9. After generalization it has a density: a very narrow peak, of mass 1 and width a few 1e-9 around 0, which is positive at points other than 0. It is no longer strictly concentrated at 0. The methods `Dirac` already provides (`cdf`, `icdf`, `cf`, `mean`, `var`) stay exact, and the approximated ones are consistent with them only up to this width.
+A `Dirac` has no density and lives on the single point 0, so it puts no mass on 1e-9. After relaxation it has a density: a very narrow peak, of mass 1 and width a few 1e-9 around 0, which is positive at points other than 0. It is no longer strictly concentrated at 0. The methods `Dirac` already provides (`cdf`, `icdf`, `cf`, `mean`, `var`) stay exact, and the approximated ones are consistent with them only up to this width.
 
 ## 1. Quick start
 
 ```python
 import numpy as np
 
-from stats_toolbox.distribution import Beta, PlaceholderDistribution, generalize
+from stats_toolbox.distribution import Beta, PlaceholderDistribution, relax
 
 # The cf of a Beta is not available: it is approximated, the other methods are kept
-beta = generalize(Beta(2.0, 2.0))
+beta = relax(Beta(2.0, 2.0))
 beta.cf(1.0)  # close to the true value, 0.856 + 0.468j
 beta.pdf(0.5)  # exactly the pdf of the Beta
 
 # A distribution known only by its cdf: everything else is approximated
 normal = PlaceholderDistribution(())
 normal.set_method("cdf", lambda x: 0.5 * (1 + np.tanh(0.8 * x)))  # a logistic law
-complete = generalize(normal)
-complete.pdf(0.0)  # about 0.4
-complete.icdf(0.5)  # about 0
-complete.mean  # about 0
-complete.sample(5, rng=0)  # sampling by inversion is now available
+relaxed = relax(normal)
+relaxed.pdf(0.0)  # about 0.4
+relaxed.icdf(0.5)  # about 0
+relaxed.mean  # about 0
+relaxed.sample(5, rng=0)  # sampling by inversion is now available
 ```
 
-The result is a `PlaceholderDistribution` of the same shape as the input, named `Generalized <name>`. It is a snapshot: later changes of the input are not followed by the approximated parts.
+The result is a `PlaceholderDistribution` of the same shape as the input, named `Relaxed <name>`. It is a snapshot: later changes of the input are not followed by the approximated parts.
 
 ## 2. What is delegated, what is approximated
 
-A method or a property is *provided* if calling it does not raise `UnsupportedOperationError`. Any other error, `NotFittedError` for instance, is raised by `generalize`. At least one of `pdf`, `cdf`, `icdf` and `cf` is required.
+A method or a property is *provided* if calling it does not raise `UnsupportedOperationError`. Any other error, `NotFittedError` for instance, is raised by `relax`. At least one of `pdf`, `cdf`, `icdf` and `cf` is required.
 
 - Provided methods and properties are delegated to the input, unchanged. If all of them are provided, no grid is built.
 - The others are built by piecewise linear interpolation, as in `LinearApproxDistribution` (see [linear_interpolation.md](linear_interpolation.md)): outside the grid, `pdf` and `cf` are 0, `cdf` and `icdf` are extrapolated, and `cdf` is clipped to [0, 1].
