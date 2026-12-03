@@ -5,6 +5,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from stats_toolbox._numpy_engine.checks import broadcast_with_shape, check_shapes
+from stats_toolbox._numpy_engine.fourier import sort_frequencies
 from stats_toolbox._numpy_engine.integration import normalize_with_antiderivative
 from stats_toolbox._numpy_engine.utils import append_unit_axes
 from stats_toolbox.convolution.arrays import (
@@ -107,8 +108,8 @@ def convolve(
         left_continuous=True,
     )
     # LinearInterpolator needs increasing frequencies: sort them from the FFT ordering
-    t = np.fft.fftshift(_grid_for_shape(grid.t, shape), axes=0)
-    result.set_method("cf", t, np.fft.fftshift(sum_cf, axes=0))
+    t = sort_frequencies(_grid_for_shape(grid.t, shape))
+    result.set_method("cf", t, sort_frequencies(sum_cf))
     _set_moments(result, dists)
     return result
 

@@ -24,6 +24,7 @@ from stats_toolbox._numpy_engine.fourier import (
     FourierGrid,
     fourier_transform,
     inverse_fourier_transform,
+    sort_frequencies,
 )
 from stats_toolbox.errors import GridError, InvalidArgumentError, ShapeError
 
@@ -33,6 +34,7 @@ __all__: list[str] = [
     "convolve_pdf_values",
     "fourier_transform",
     "inverse_fourier_transform",
+    "sort_frequencies",
 ]
 
 

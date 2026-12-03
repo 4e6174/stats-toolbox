@@ -37,9 +37,11 @@ def test_public_exports():
         "convolve_pdf_values",
         "fourier_transform",
         "inverse_fourier_transform",
+        "sort_frequencies",
     }
     assert arrays.fourier_transform is fourier.fourier_transform
     assert arrays.inverse_fourier_transform is fourier.inverse_fourier_transform
+    assert arrays.sort_frequencies is fourier.sort_frequencies
     assert convolution.FourierGrid is arrays.FourierGrid is fourier.FourierGrid
 
 

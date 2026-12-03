@@ -97,6 +97,11 @@ def _prepare(
     )
 
 
+def sort_frequencies(values: NDArray) -> NDArray:
+    """Sort values given on grid.t from the FFT ordering to increasing frequencies, along axis 0."""
+    return np.fft.fftshift(values, axes=0)
+
+
 def fourier_transform(values: NDArray, grid: FourierGrid) -> NDArray:
     """Fourier transform F(t) = integral of f(x) e^{itx} dx. Inverse of inverse_fourier_transform.
 
@@ -106,7 +111,7 @@ def fourier_transform(values: NDArray, grid: FourierGrid) -> NDArray:
         grid (FourierGrid): Grid of the function.
 
     Returns:
-        NDArray: Complex transform on grid.t, in FFT ordering: sort it with np.fft.fftshift(..., axes=0).
+        NDArray: Complex transform on grid.t, in FFT ordering: sort it with sort_frequencies.
             Shape (n, m1, ..., mN) broadcast with the batch of the grid.
     """
     function, t, x0, dx = _prepare(values, grid)
