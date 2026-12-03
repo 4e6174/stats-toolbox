@@ -105,6 +105,12 @@ kde = KDEDistribution(kernel_std=0.3).fit(
 )  # bandwidth chosen by hand instead of Scott's rule
 ```
 
+## Examples
+
+Notebooks in [notebooks/](notebooks/), run by the tests:
+
+- [Getting started](notebooks/01_getting_started.ipynb): distributions, batches, transformations, sampling, `relax` and fitting, on a tour of the main features
+
 ## Documentation
 
 - [Working with distribution shapes](docs/broadcasting.md): the broadcasting rule, recipes and good practices
