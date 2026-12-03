@@ -19,7 +19,9 @@ from stats_toolbox.distribution import (
     KDEDistribution,
     LinearApproxDistribution,
     Normal,
+    PlaceholderDistribution,
     Uniform,
+    generalize,
 )
 from stats_toolbox.transforms import (
     AffineTransformationDistribution,
@@ -50,6 +52,8 @@ class Precision:
     icdf_of_cdf_atol: float = 1e-10
     # cf(0) against 1, exact by default
     cf_at_zero_atol: float = 0.0
+    # |cf| against 1, added to 1e-12
+    cf_modulus_atol: float = 0.0
     # Moments of a large sample against mean and var, added to the 5 standard errors: bias of approximated moments
     sample_moments_atol: float = 0.0
     # Probabilities at which the icdf is tested, narrower when the tails are coarsely approximated
@@ -94,6 +98,14 @@ def affine_params(rng, shape):
             rng.choice([-1.0, 1.0], size=shape) * rng.uniform(0.5, 1.5, size=shape)
         ),
     }
+
+
+def generalized_normal_cdf(params: dict) -> Distribution:
+    """Normal known only by its cdf, completed by generalize: every other method and moment is approximated"""
+    normal = Normal(params["mean"], params["std"])
+    placeholder = PlaceholderDistribution(normal.shape)
+    placeholder.set_method("cdf", normal.cdf)
+    return generalize(placeholder)
 
 
 def linear_approx(params: dict, per_element_grid: bool) -> LinearApproxDistribution:
@@ -285,6 +297,25 @@ CASES = [
         mass=(-15.0, 40.0),
         # Measured: 3.4e-3 on the derivative of the cdf (staircase), 1.5e-3 on the cf from the integral of the pdf
         precision=Precision(derivative_atol=1e-2, integral_atol=3e-3),
+    ),
+    # Normal known only by its cdf: pdf, icdf, cf, mean and var come from generalize
+    Case(
+        name="generalized_normal_cdf",
+        factory=generalized_normal_cdf,
+        make_params=normal_params,
+        methods=ALL_METHODS,
+        moments=True,
+        mass=(-15.0, 15.0),
+        # Measured on 1024 points: 1.9e-5 on the derivative of the cdf (staircase), 2.5e-6 on cdf(icdf(p)), 1.7e-4 on
+        # icdf(cdf(x)) on [0.001, 0.999] (slope of the icdf in the tails), 2.5e-8 on cf(0) and |cf|: the FFT sums
+        # the pdf by the rectangle rule, and the pdf is normalized by the trapezoidal rule
+        precision=Precision(
+            derivative_atol=3e-5,
+            cdf_of_icdf_atol=5e-6,
+            icdf_of_cdf_atol=3e-4,
+            cf_at_zero_atol=1e-7,
+            cf_modulus_atol=1e-7,
+        ),
     ),
     Case(
         name="truncated_normal",
