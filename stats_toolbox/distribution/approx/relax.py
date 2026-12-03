@@ -270,6 +270,16 @@ def _normalized_cdf(F: NDArray, name: str) -> NDArray:
     return (F - F[0]) / width
 
 
+def _check_cdf_ends(F: NDArray, name: str) -> None:
+    """GridError if the cdf does not go from about 0 to about 1 on the grid: the mass outside would be lost by the
+    rescaling of the cdf."""
+    if not (np.all(F[0] <= MASS_TOL) and np.all(F[-1] >= 1 - MASS_TOL)):
+        raise GridError(
+            f"The cdf of {name} goes from {F[0].min():.3g} to {F[-1].min():.3g} on the final grid, "
+            "instead of from 0 to 1: the extent is wrong or a jump of the cdf is missed at its end"
+        )
+
+
 def _pivot(
     dist: Distribution,
     available: set[str],
@@ -281,7 +291,9 @@ def _pivot(
     """Cdf F and pdf f on the regular grid x of step dx, from the first source available."""
     n_points = x.shape[0]
     if "cdf" in available:
-        F = _normalized_cdf(np.asarray(dist.cdf(x)), dist.name)
+        F_raw = np.asarray(dist.cdf(x))
+        _check_cdf_ends(F_raw, dist.name)
+        F = _normalized_cdf(F_raw, dist.name)
         if "pdf" in available:
             f = np.asarray(dist.pdf(x))
         else:
@@ -374,7 +386,9 @@ def relax(
 
     dx = (hi - lo) / (n_points - 1)
     k = np.arange(n_points).reshape((n_points,) + (1,) * len(shape))
-    x = lo + dx * k  # regular grid, shape (n_points, *shape)
+    # Regular grid, shape (n_points, *shape). The last point is set to hi: lo + dx * (n_points - 1) can fall just
+    # below it by rounding, and miss an atom at hi (a distribution censored above)
+    x = np.where(k == n_points - 1, hi, lo + dx * k)
 
     F, f = _pivot(dist, available, x, dx, degenerate, eps)
 
