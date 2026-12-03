@@ -111,6 +111,7 @@ Notebooks in [notebooks/](notebooks/), run by the tests:
 
 - [Getting started](notebooks/01_getting_started.ipynb): distributions, batches, transformations, sampling, `relax` and fitting, on a tour of the main features
 - [Quality control of a machining line](notebooks/02_quality_control.ipynb): scrap rate of a mixture of good and worn tools, sorting (truncation) and wear alert threshold
+- [Quantile mapping of a climate model](notebooks/03_quantile_mapping.ipynb): bias correction with one kernel density estimate per month, `relax` for the `icdf`, and the limit of the method on a warmer future
 
 ## Documentation
 
