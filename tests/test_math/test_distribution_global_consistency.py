@@ -240,7 +240,7 @@ class TestCf:
     def test_modulus_at_most_one(self, built):
         """|cf(t)| <= 1 on a grid of t."""
         cf = built.dist.cf(column(np.linspace(-50, 50, 2001), built.shape))
-        assert np.all(np.abs(cf) <= 1 + 1e-12)
+        assert np.all(np.abs(cf) <= 1 + 1e-12 + built.case.precision.cf_modulus_atol)
 
     @on_cases("pdf", "cf")
     def test_matches_integrated_pdf(self, built):

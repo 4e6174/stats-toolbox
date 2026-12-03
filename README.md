@@ -15,6 +15,7 @@ Everything works on batches: a distribution object holds an array of independent
 - `KDEDistribution`: gaussian kernel density estimate from observed samples
 - `LinearApproxDistribution`: distribution defined by piecewise linear approximations on grids
 - `PlaceholderDistribution`: empty distribution created from its shape, whose methods (`pdf`, `cdf`, `icdf`, `cf`) and properties (`mean`, `var`) you set yourself, for example to wrap a function or build a test double
+- `relax`: continuous approximation of a distribution, whose methods and moments it does not provide are approximated on a grid, see [Relaxing a distribution](docs/relax.md)
 
 `Normal`, `Exponential` and `KDEDistribution` can be created empty and fitted in place on observed samples with `fit`, see [Fitting distributions](docs/fit.md).
 
@@ -30,7 +31,7 @@ Everything works on batches: a distribution object holds an array of independent
 - `convolve`: sum of independent distributions, returned as a `LinearApproxDistribution`
 - `auto_grid`: grid of the computation, chosen from the distributions
 - `FourierGrid`: regular grid of the computation, with its dual frequency grid
-- `stats_toolbox.convolution.arrays`: advanced API on values sampled on a grid, `convolve_pdf_values`, `convolve_cf_values`, `fourier_transform` and `inverse_fourier_transform`
+- `stats_toolbox.convolution.arrays`: advanced API on values sampled on a grid, `convolve_pdf_values`, `convolve_cf_values`, `fourier_transform`, `inverse_fourier_transform` and `sort_frequencies`
 
 The numerical routines behind these tools live in `stats_toolbox._numpy_engine`, an internal module that is not part of the public API.
 
@@ -110,4 +111,5 @@ kde = KDEDistribution(kernel_std=0.3).fit(
 - [Sums of independent variables](docs/convolution.md): choice of the grid, accuracy, advanced API on arrays
 - [Piecewise linear interpolation](docs/linear_interpolation.md): grids, exactness, repeated values for icdfs, shapes
 - [Fitting distributions](docs/fit.md): distributions that can be fitted on samples, estimators, rules and errors
+- [Relaxing a distribution](docs/relax.md): `relax`, approximating the methods and moments a distribution does not provide
 - [Tests](docs/tests.md): organization of the tests, and what to write when adding a distribution

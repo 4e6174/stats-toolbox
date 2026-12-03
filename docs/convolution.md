@@ -139,10 +139,11 @@ with_beta = convolve(
 |---|---|
 | `fourier_transform(values, grid)` | `F(t) = ∫ f(x) e^{itx} dx` on `grid.t`: the characteristic function of a density |
 | `inverse_fourier_transform(values, grid)` | `f(x) = 1/(2π) ∫ F(t) e^{-itx} dt` on `grid.x`: the density of a characteristic function. Complex output: take `.real` for a density. Not clipped: values can be slightly negative |
+| `sort_frequencies(values)` | Sorts values given on `grid.t` from the FFT ordering to increasing frequencies, along axis 0 |
 | `convolve_cf_values(cf_values, axis)` | Product of the characteristic functions along a batch axis |
 | `convolve_pdf_values(pdf_values, grid, axis)` | Density of the sum, along a batch axis. Not clipped |
 
-**These functions do not follow the broadcasting rule of the distributions.** Axis 0 is the axis of the grid points, and the following axes are batch axes, aligned on the right with the batch of the grid. `grid.t` is in FFT ordering, not sorted: sort the values with `np.fft.fftshift(..., axes=0)`.
+**These functions do not follow the broadcasting rule of the distributions.** Axis 0 is the axis of the grid points, and the following axes are batch axes, aligned on the right with the batch of the grid. `grid.t` is in FFT ordering, not sorted: sort the values with `sort_frequencies`.
 
 The two routes of `convolve`, step by step:
 
