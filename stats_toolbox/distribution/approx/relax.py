@@ -255,6 +255,10 @@ def _extent(
             f"decrease tail_mass, or check its {source}"
         )
 
+    # An atom at the lower end of the extent (a distribution censored below) must lie inside the grid: its cdf is 0
+    # just before it. With an icdf, lo is exactly the atom, where the cdf already holds its mass
+    lo = np.nextafter(lo, -np.inf)
+
     c = (lo + hi) / 2
     delta = np.maximum(1, np.abs(c)) * min_width
     degenerate = hi - lo < delta
