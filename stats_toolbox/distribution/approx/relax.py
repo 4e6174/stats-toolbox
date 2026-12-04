@@ -208,7 +208,7 @@ def _extent_pdf(
             f"The pdf of {dist.name} has a mass of {best_mass[~found].max():.3g} at most within "
             f"[-2^{MAX_DOUBLINGS}, 2^{MAX_DOUBLINGS}]: it may be too narrow for the grid "
             "(increase n_points), or not integrate to 1. "
-            "Providing icdf, cdf, or mean and var avoids this search"
+            "Providing icdf or cdf avoids this search"
         )
 
     # Tightening on the selected window
@@ -232,21 +232,24 @@ def _extent(
     """Interval holding all but tail_mass of the distribution, and mask of the elements of (almost) zero width."""
     eps = tail_mass / 2
     n_std = float(ndtri(1 - eps))
+    # From the most faithful source to the roughest: quantiles, then the cdf and the pdf searched on the real
+    # distribution, then the moments, which describe its tails as a normal law would, and the cf, from which the
+    # moments are estimated
     if "icdf" in available:
         source = "icdf"
         lo, hi = _extent_icdf(dist, eps)
-    elif {"mean", "var"} <= available:
-        source = "mean and var"
-        lo, hi = _extent_moments(dist.mean, dist.var, n_std)
     elif "cdf" in available:
         source = "cdf"
         lo, hi = _extent_cdf(dist, eps)
-    elif "cf" in available:
-        source = "cf"
-        lo, hi = _extent_cf(dist, n_std, cf_step)
-    else:
+    elif "pdf" in available:
         source = "pdf"
         lo, hi = _extent_pdf(dist, n_points, tail_mass)
+    elif {"mean", "var"} <= available:
+        source = "mean and var"
+        lo, hi = _extent_moments(dist.mean, dist.var, n_std)
+    else:
+        source = "cf"
+        lo, hi = _extent_cf(dist, n_std, cf_step)
 
     lo = np.broadcast_to(np.asarray(lo, dtype=np.float64), dist.shape)
     hi = np.broadcast_to(np.asarray(hi, dtype=np.float64), dist.shape)

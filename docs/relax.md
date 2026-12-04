@@ -85,10 +85,12 @@ A method or a property is *provided* if calling it does not raise `UnsupportedOp
 | Source | Extent |
 |---|---|
 | `icdf` | Quantiles of levels `tail_mass / 2` and `1 - tail_mass / 2` |
-| `mean` and `var` | The mean, plus or minus the quantile of the normal law of level `1 - tail_mass / 2` times the standard deviation |
 | `cdf` | Doubling of the windows `[-2^k, 2^k]`, then bisection |
-| `cf` | Mean and variance estimated by finite differences of the cf at 0, of step `cf_step`, then as above |
 | `pdf` | Doubling of the windows `[-2^k, 2^k]` on `n_points` points until they hold the mass, then the tails are cut |
+| `mean` and `var` | The mean, plus or minus the quantile of the normal law of level `1 - tail_mass / 2` times the standard deviation |
+| `cf` | Mean and variance estimated by finite differences of the cf at 0, of step `cf_step`, then as above |
+
+The sources are ordered from the most faithful to the roughest. The first three look at the distribution itself. The moments only place the extent as a normal law with the same mean and variance would, which is too short for the tail of a skewed or heavy-tailed distribution: this is why they come after.
 
 An element whose extent is narrower than `min_width` (relative to `max(1, |center|)`) is widened around its center: this is what happens for a point mass such as `Dirac`.
 
@@ -129,7 +131,7 @@ An element whose extent is narrower than `min_width` (relative to `max(1, |cente
 | Case | What to do |
 |---|---|
 | The `cdf` does not reach `tail_mass / 2` and `1 - tail_mass / 2` within `[-2^60, 2^60]` | Check that it tends to 0 and 1 |
-| The `pdf` has not enough mass within `[-2^60, 2^60]` | It is too narrow for the grid or does not integrate to 1: increase `n_points`, or provide `icdf`, `cdf`, or `mean` and `var`, which avoid this search |
+| The `pdf` has not enough mass within `[-2^60, 2^60]` | It is too narrow for the grid or does not integrate to 1: increase `n_points`, or provide `icdf` or `cdf`, which avoid this search |
 | The `pdf` does not integrate to 1 on the final grid, within 1e-3 | A narrow peak is undersampled: increase `n_points` |
 | The extent is not finite for some element | Decrease `tail_mass`, or check the source of the extent |
 | The `cdf` is constant on the grid | Check the source of the extent |
