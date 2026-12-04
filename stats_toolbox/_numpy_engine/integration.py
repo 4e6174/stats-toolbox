@@ -30,6 +30,27 @@ def cumulative_trapezoid(y: NDArray, x: NDArray) -> NDArray:
     return np.concatenate([np.zeros_like(y[:1]), np.cumsum(steps, axis=0)], axis=0)
 
 
+def trapezoid_values(y: NDArray) -> NDArray:
+    """Values of y weighted for a sum that equals the trapezoidal integral: the first and last points count for half.
+
+    A plain sum `dx * y.sum(axis=0)` counts the end points fully. It differs from the trapezoidal integral by
+    `dx * (y[0] + y[-1]) / 2`, which matters when the mass sits on an end point, such as an atom of a distribution
+    censored at the bound of its grid. Summing `trapezoid_values(y)` instead, as `fourier_transform` does, gives
+    the transform of the same function as `cumulative_trapezoid` integrates, so that the transform at frequency 0 is
+    the integral that `normalize_with_antiderivative` sets to 1.
+
+    Args:
+        y (NDArray): Values on a regular grid. Shape (n, m1, ..., mN), n at least 2.
+
+    Returns:
+        NDArray: A copy of y, with the first and last points along axis 0 halved. Shape of y.
+    """
+    weighted = np.array(y, copy=True)
+    weighted[0] *= 0.5
+    weighted[-1] *= 0.5
+    return weighted
+
+
 def normalize_with_antiderivative(y: NDArray, x: NDArray) -> tuple[NDArray, NDArray]:
     """Normalize y so that its linear interpolation integrates to 1, and return its antiderivative from the first point.
 

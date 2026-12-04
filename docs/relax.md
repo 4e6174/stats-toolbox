@@ -118,7 +118,8 @@ An element whose extent is narrower than `min_width` (relative to `max(1, |cente
 ## 5. Accuracy
 
 - The values of `mean` and `var` computed from the grid ignore the mass of the tails, `tail_mass`.
-- The `cf` is accurate up to the interpolation, and `cf(0)` differs from 1 by about 1e-8.
+- The `cf` is accurate up to the interpolation, and `cf(0)` differs from 1 by about 1e-8, also for a distribution with an atom at a bound of the grid (censored): the end points of the pdf count for half in the Fourier transform, as in the trapezoidal rule that normalizes it.
+- The interpolation of the `cf` is linear between frequencies spaced by `2 pi / (cf_padding * width of the grid)`: for a distribution whose standard deviation is a sizable fraction of the width of its grid, it biases the quantiles of a convolution in the tails, and `cf_padding` must be raised (64 or more), see §4.
 - A distribution concentrated on a point is approximated by a narrow triangular peak of width twice the step of the grid.
 
 ## 6. Errors

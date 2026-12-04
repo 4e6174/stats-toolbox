@@ -15,6 +15,7 @@ from stats_toolbox._numpy_engine.fourier import (
 from stats_toolbox._numpy_engine.integration import (
     cumulative_trapezoid,
     normalize_with_antiderivative,
+    trapezoid_values,
 )
 from stats_toolbox._numpy_engine.linear_interpolation import LinearInterpolator
 from stats_toolbox.distribution.core import Distribution, as_grid_points
@@ -408,7 +409,11 @@ def relax(
         # Zero-padding refines the frequency grid: its step is 2 pi / (n_padded * dx)
         n_padded = n_points * cf_padding
         padded_grid = FourierGrid(x0=lo, dx=dx, n=n_padded)
-        f_padded = np.concatenate([f, np.zeros((n_padded - n_points, *shape))], axis=0)
+        # The end points count for half, as in the trapezoidal rule that normalizes f: a peak on an end point of the
+        # grid (an atom at a bound) must not weigh more in the cf than in the cdf
+        f_padded = np.concatenate(
+            [trapezoid_values(f), np.zeros((n_padded - n_points, *shape))], axis=0
+        )
         phi = fourier_transform(f_padded, padded_grid)
         t = np.broadcast_to(padded_grid.t, (n_padded, *shape))
         result.set_method(

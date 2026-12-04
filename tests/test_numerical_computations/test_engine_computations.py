@@ -18,6 +18,7 @@ from stats_toolbox._numpy_engine.grid_search import (
 from stats_toolbox._numpy_engine.integration import (
     cumulative_trapezoid,
     normalize_with_antiderivative,
+    trapezoid_values,
 )
 from stats_toolbox._numpy_engine.linear_interpolation import LinearInterpolator
 
@@ -261,6 +262,19 @@ def test_cumulative_trapezoid_is_exact_on_affine_functions(x_grid):
     np.testing.assert_allclose(
         cumulative_trapezoid(2 * x + OFFSETS, x_grid), primitive - primitive[0]
     )
+
+
+def test_trapezoid_values_sum_to_the_trapezoidal_integral():
+    """On a regular grid of step dx, dx * sum(trapezoid_values(y)) is the trapezoidal integral of y, also when all
+    the mass sits on an end point, where a plain sum counts it twice as much."""
+    dx = GRID_1D[1] - GRID_1D[0]
+    y = values((11, 3))
+    np.testing.assert_allclose(
+        dx * trapezoid_values(y).sum(axis=0), cumulative_trapezoid(y, GRID_1D)[-1]
+    )
+    peak = np.zeros((11, 3))
+    peak[-1] = 1.0 / dx  # a peak of height 1 / dx on the last point
+    np.testing.assert_allclose(dx * trapezoid_values(peak).sum(axis=0), 0.5)
 
 
 @pytest.mark.parametrize("x_grid", [GRID_1D, GRID_3], ids=["shared", "per_element"])
