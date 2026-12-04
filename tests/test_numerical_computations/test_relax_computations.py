@@ -6,7 +6,11 @@ import numpy as np
 import pytest
 
 from stats_toolbox.distribution import Gamma, relax
-from stats_toolbox.transforms import Bounds, CensoredDistribution
+from stats_toolbox.transforms import (
+    Bounds,
+    CensoredDistribution,
+    MixtureDistribution,
+)
 
 BASE = Gamma(alpha=2.0, theta=15.0)
 
@@ -39,3 +43,16 @@ def test_cf_of_a_censored_distribution_matches_its_exact_value():
         integral = np.trapezoid(integrand, x)
         exact = integral + (1 - BASE.cdf(c)) * np.exp(1j * t * c)
         np.testing.assert_allclose(relaxed.cf(t), exact, atol=2e-3)
+
+
+def test_extent_of_a_heavy_tailed_mixture_comes_from_its_cdf():
+    """A mixture has a cdf, a mean and a variance but no icdf. Its extent is searched from the cdf, not placed
+    as a normal law of the same moments would be, which stops short of the heavy tail: relax works, and the cdf
+    of the relaxed mixture reaches 1."""
+    mixture = MixtureDistribution(
+        [Gamma(alpha=2.0, theta=5.0), Gamma(alpha=3.0, theta=60.0)], [0.9, 0.1]
+    )
+    relaxed = relax(mixture)
+    for level in (0.5, 0.9, 0.99):
+        np.testing.assert_allclose(mixture.cdf(relaxed.icdf(level)), level, atol=1e-3)
+    assert relaxed.cdf(1500.0) > 1 - 1e-5
