@@ -22,6 +22,7 @@ from stats_toolbox._numpy_engine.grid_search import (
 from stats_toolbox._numpy_engine.integration import (
     cumulative_trapezoid,
     normalize_with_antiderivative,
+    trapezoid_values,
 )
 from stats_toolbox._numpy_engine.linear_interpolation import LinearInterpolator
 from stats_toolbox.errors import BroadcastError, GridError, ShapeError
@@ -183,6 +184,18 @@ def test_integration_keeps_the_shape_of_y(x_grid, y_shape):
     assert cumulative_trapezoid(y, x_grid).shape == y_shape
     normalized, antiderivative = normalize_with_antiderivative(y, x_grid)
     assert normalized.shape == antiderivative.shape == y_shape
+
+
+def test_trapezoid_values_returns_a_copy_of_the_shape_of_y():
+    """The weighted values have the shape of y, complex values included, and y is not modified."""
+    for y in (values((11,)), values((11, 3)), values((11, 2, 3)) * (1 + 1j)):
+        before = y.copy()
+        weighted = trapezoid_values(y)
+        assert weighted.shape == y.shape
+        np.testing.assert_array_equal(y, before)
+        np.testing.assert_array_equal(weighted[1:-1], y[1:-1])
+        np.testing.assert_array_equal(weighted[0], y[0] / 2)
+        np.testing.assert_array_equal(weighted[-1], y[-1] / 2)
 
 
 def test_normalize_with_antiderivative_refuses_non_positive_integrals():
