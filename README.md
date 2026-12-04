@@ -52,66 +52,20 @@ uv sync
 uv run pytest
 ```
 
-## Example
+## Getting started
 
-```python
-import numpy as np
+**Start with the notebook [Getting started](notebooks/01_getting_started.ipynb)**: a tour of the main features (distributions, batches, transformations, sampling, `relax` and fitting), with figures, that you can run and modify.
 
-from stats_toolbox.distribution import Normal, as_grid_points
-from stats_toolbox.transforms import Bounds, TruncatedDistribution
+Then see the tools at work on concrete cases, in [notebooks/](notebooks/). They are run by the tests:
 
-# Three normal distributions, shape (3,)
-dist = Normal(mean=[0.0, 1.0, 2.0], std=1.0)
-
-dist.pdf(0.5)  # one point on every distribution: (3,)
-x = np.linspace(-3.0, 3.0, 7)
-dist.cdf(as_grid_points(x, dist))  # 7 points on every distribution: (7, 3)
-
-# Each distribution truncated to [0, +inf)
-positive = TruncatedDistribution(dist, Bounds(lower=0.0))
-samples = positive.sample(1000, rng=0)  # (1000, 3)
-assert (samples >= 0).all()
-```
-
-Sum of independent variables, computed on a grid that covers the support of the sum, chosen by `auto_grid` or built by hand:
-
-```python
-from stats_toolbox.convolution import FourierGrid, auto_grid, convolve
-from stats_toolbox.distribution import Exponential
-
-grid = FourierGrid(x0=-10.0, dx=0.02, n=2**11)  # covers [-10, 30.9]
-total = convolve([Normal(mean=2.0, std=1.0), Exponential(mean=1.5)], grid)
-total.mean  # 3.5, exact
-total.cdf(5.0)  # P(X + Y <= 5)
-
-laws = [Normal(mean=2.0, std=1.0), Exponential(mean=1.5)]
-automatic = convolve(laws, auto_grid(laws))
-```
-
-Fitting on observed samples, of shape `(n_samples, *shape)`:
-
-```python
-from stats_toolbox.distribution import KDEDistribution
-
-samples = np.random.default_rng(0).normal(
-    loc=[0.0, 3.0], scale=[1.0, 2.0], size=(500, 2)
-)
-fitted = Normal().fit(
-    samples
-)  # maximum likelihood: fit modifies the distribution and returns it
-fitted.mean  # close to [0, 3]
-kde = KDEDistribution(kernel_std=0.3).fit(
-    samples
-)  # bandwidth chosen by hand instead of Scott's rule
-```
-
-## Examples
-
-Notebooks in [notebooks/](notebooks/), run by the tests:
-
-- [Getting started](notebooks/01_getting_started.ipynb): distributions, batches, transformations, sampling, `relax` and fitting, on a tour of the main features
 - [Quality control of a machining line](notebooks/02_quality_control.ipynb): scrap rate of a mixture of good and worn tools, sorting (truncation) and wear alert threshold
 - [Quantile mapping of a climate model](notebooks/03_quantile_mapping.ipynb): bias correction with one kernel density estimate per month, `relax` for the `icdf`, and the limit of the method on a warmer future
+- [Stocking fresh products](notebooks/04_inventory.ipynb): newsvendor order from a kernel density estimate, expected profit with `relax` on a censored demand, and the bias of a history of sales
+- [Project planning](notebooks/05_project_planning.ipynb): duration of a project of 8 uncertain tasks by convolution of PERT laws, probability of meeting the deadline and sensitivity of the P90 to each task
+- [Reliability of a fleet of inverters](notebooks/06_reliability.ipynb): lifetime mixture, B10, remaining life, and the age of preventive replacement that minimizes the cost per year
+- [Insurance capital and reinsurance](notebooks/07_insurance_capital.ipynb): capital of four branches by convolution, and the best reinsurance ceiling, as a censored law, against the margin of the reinsurer
+- [Grid reserve over a year](notebooks/08_grid_reserve.ipynb): daily reserve from four seasonal sources, one convolution for 365 days, and the atom of the outages
+- [Grid connection of a charging station](notebooks/09_ev_charging.ipynb): random sum of sessions from its characteristic function, `PlaceholderDistribution` and `relax`
 
 ## Documentation
 
