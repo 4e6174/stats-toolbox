@@ -21,6 +21,7 @@ from stats_toolbox.distribution import (
     Normal,
     PlaceholderDistribution,
     Uniform,
+    lighten,
     relax,
 )
 from stats_toolbox.transforms import (
@@ -229,6 +230,28 @@ CASES = [
         moments=True,
         mass=(-15.0, 15.0),
     ),
+    # KDE on a grid by binning + FFT. Shape () only: the number of points is common to a batch, and depends on its
+    # bandwidths and samples, so the grids differ from the isolated elements (batches are tested against the exact
+    # KDE in test_fit_computations.py)
+    Case(
+        name="kde_fast_estimate",
+        factory=lambda p: KDEDistribution(
+            p["samples"], p["kernel_std"]
+        ).fast_estimate(),
+        make_params=lambda rng, shape: {
+            "samples": rng.normal(size=(50, *shape)),
+            "kernel_std": np.asarray(rng.uniform(0.3, 0.8, size=shape)),
+        },
+        methods=ALL_METHODS,
+        moments=True,
+        shapes=[()],
+        mass=(-15.0, 15.0),
+        # Measured: 4.7e-3 on the derivative of the cdf (staircase), 1.3e-3 on the variance from the integral of the
+        # pdf, 1.1e-16 on cf(0) (rounding of the FFT)
+        precision=Precision(
+            derivative_atol=1e-2, integral_atol=3e-3, cf_at_zero_atol=1e-15
+        ),
+    ),
     # The derivative of the piecewise linear cdf is a staircase. The icdf grid is coarse in the tails: icdf is
     # tested on [0.01, 0.99], with errors ~6e-4 on p, amplified up to ~1.3e-2 on x by the slope of icdf
     Case(
@@ -315,6 +338,32 @@ CASES = [
             icdf_of_cdf_atol=3e-4,
             cf_at_zero_atol=1e-7,
             cf_modulus_atol=1e-7,
+        ),
+    ),
+    # Lightened truncated Gamma mixture: every method and moment is an interpolation on a grid (a censored one has an
+    # atom, which the derivative of the cdf cannot test)
+    Case(
+        name="lightened_truncated_gamma_mixture",
+        factory=lambda p: lighten(
+            TruncatedDistribution(
+                MixtureDistribution(
+                    [Gamma(p["alpha"], p["theta"]), Gamma(2.0, 3.0)], [1.0, 0.5]
+                ),
+                Bounds(upper=20.0),
+            )
+        ),
+        make_params=lambda rng, shape: {
+            "alpha": np.asarray(rng.uniform(2, 5, size=shape)),
+            "theta": np.asarray(rng.uniform(0.5, 2, size=shape)),
+        },
+        methods=ALL_METHODS,
+        moments=True,
+        support=(0.0, 20.0),
+        mass=(0.0, 20.0),
+        # Measured: 9.2e-3 on the derivative of the cdf (staircase), 1.2e-3 on the cf from the integral of the pdf,
+        # 1.8e-15 on cf(0) (rounding of the FFT)
+        precision=Precision(
+            derivative_atol=2e-2, integral_atol=3e-3, cf_at_zero_atol=5e-15
         ),
     ),
     Case(

@@ -20,6 +20,7 @@ from stats_toolbox._numpy_engine.integration import (
     normalize_with_antiderivative,
     trapezoid_values,
 )
+from stats_toolbox._numpy_engine.kde import linear_binning
 from stats_toolbox._numpy_engine.linear_interpolation import LinearInterpolator
 
 GRID_1D = np.linspace(0.0, 10.0, 11)  # (11,)
@@ -246,6 +247,22 @@ def test_fourier_on_complex_function():
     )
     np.testing.assert_allclose(
         inverse_fourier_transform(fourier_transform(f, grid), grid), f, atol=1e-12
+    )
+
+
+# Linear binning
+
+
+def test_linear_binning_keeps_mass_and_mean():
+    """The weights of each element sum to 1, and their mean on the grid is the mean of the samples."""
+    samples = np.random.default_rng(0).uniform(1.0, 9.0, (100, 3))
+    x0, dx, n = np.array([0.0, 0.5, 1.0]), np.array([0.1, 0.2, 0.05]), 200
+    weights = linear_binning(samples, x0, dx, n)
+    assert weights.shape == (n, 3)
+    np.testing.assert_allclose(weights.sum(axis=0), 1, rtol=1e-14)
+    x = x0 + dx * np.arange(n)[:, None]
+    np.testing.assert_allclose(
+        (weights * x).sum(axis=0), samples.mean(axis=0), rtol=1e-12
     )
 
 
