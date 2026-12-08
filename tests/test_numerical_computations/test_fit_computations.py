@@ -56,6 +56,21 @@ def test_kde_fit_uses_scotts_rule():
     )
 
 
+def test_kde_fast_estimate_matches_exact_kde():
+    """On asymmetric samples (a wrap-around of the pdf would show), with a bandwidth per element, the pdf, cdf and
+    cf of the fast estimate are close to the exact ones of the KDE, and mean and var are equal. Measured, at 10
+    points per bandwidth: 4e-4 on the pdf (max 0.6), 1.7e-4 on the cdf, 1.8e-4 on the cf."""
+    samples = np.random.default_rng(0).lognormal(size=(2000, 2))
+    kde = KDEDistribution(samples, [0.2, 0.4])
+    estimate = kde.fast_estimate()
+    x, t = np.linspace(0, 8, 300)[:, None], np.linspace(-10, 10, 101)[:, None]
+    np.testing.assert_allclose(estimate.pdf(x), kde.pdf(x), rtol=0, atol=1e-3)
+    np.testing.assert_allclose(estimate.cdf(x), kde.cdf(x), rtol=0, atol=5e-4)
+    np.testing.assert_allclose(estimate.cf(t), kde.cf(t), rtol=0, atol=5e-4)
+    np.testing.assert_allclose(estimate.mean, kde.mean, rtol=1e-14)
+    np.testing.assert_allclose(estimate.var, kde.var, rtol=1e-14)
+
+
 def test_unfitted_distribution_raises_until_fit():
     """An empty distribution raises NotFittedError on every public operation, and none after fit. Tested on a
     Normal, the check being shared by all the distributions that can be fitted."""

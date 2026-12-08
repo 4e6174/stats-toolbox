@@ -9,6 +9,9 @@ from stats_toolbox._numpy_engine.checks import (
     check_shapes,
     check_sufficient_size,
 )
+from stats_toolbox._numpy_engine.integration import normalize_with_antiderivative
+from stats_toolbox._numpy_engine.kde import gaussian_kde_on_grid
+from stats_toolbox.distribution.approx.linear_approx import LinearApproxDistribution
 from stats_toolbox.distribution.core import Distribution
 from stats_toolbox.distribution.fit import FitMixin
 from stats_toolbox.distribution.utils import (
@@ -17,7 +20,11 @@ from stats_toolbox.distribution.utils import (
     check_positive,
     read_only_array,
 )
-from stats_toolbox.errors import UnsupportedOperationError
+from stats_toolbox.errors import (
+    GridError,
+    InvalidArgumentError,
+    UnsupportedOperationError,
+)
 from stats_toolbox.typing import (
     BroadcastableFloat,
     CharacteristicValue,
@@ -176,3 +183,69 @@ class KDEDistribution(FitMixin, Distribution):
 
         # Add kernel noise on the picked samples
         return picked + rng.normal(size=size) * self.kernel_std
+
+    def fast_estimate(
+        self,
+        points_per_bandwidth: float = 10.0,
+        n_kernel_std: float = 8.0,
+        cf_padding: int = 16,
+        max_points: int = 2**20,
+    ) -> LinearApproxDistribution:
+        """Approximate the estimate on a regular grid, by linear binning and FFT, in O(n_samples + M log M).
+
+        The result is a snapshot: a later fit of the KDE does not change it. Its mean and var are the exact ones of
+        the KDE. The error is about (1 / points_per_bandwidth)^2 relatively, see docs/fit.md.
+
+        Args:
+            points_per_bandwidth (float): Grid points per bandwidth: the grid step is at most
+                kernel_std / points_per_bandwidth. Strictly positive.
+            n_kernel_std (float): Margin on each side of the samples, in bandwidths. Strictly positive.
+            cf_padding (int): Zero-padding factor of the Fourier transform, which refines the frequencies of the cf.
+                At least 2.
+            max_points (int): Upper bound on the number of grid points, at least 2.
+
+        Returns:
+            LinearApproxDistribution: Approximation of shape `shape`, with pdf, cdf, icdf, cf, mean and var set.
+
+        Raises:
+            InvalidArgumentError: If an argument is out of its domain.
+            GridError: If the grid needs more than max_points points, for instance with heavy tails.
+        """
+        if points_per_bandwidth <= 0 or n_kernel_std <= 0:
+            raise InvalidArgumentError(
+                "points_per_bandwidth and n_kernel_std must be strictly positive, "
+                f"got {points_per_bandwidth} and {n_kernel_std}"
+            )
+        if cf_padding < 2 or max_points < 2:
+            raise InvalidArgumentError(
+                f"cf_padding and max_points must be at least 2, got {cf_padding} and {max_points}"
+            )
+        samples, h = self.samples, self.kernel_std
+        lo = samples.min(axis=0) - n_kernel_std * h
+        hi = samples.max(axis=0) + n_kernel_std * h
+
+        # Common number of points to the batch, a power of 2 for the FFT
+        n_wanted = ((hi - lo) * points_per_bandwidth / h).max() + 1
+        n_points = 2 ** int(np.ceil(np.log2(n_wanted)))
+        if n_points > max_points:
+            raise GridError(
+                f"The grid needs {n_points} points, above max_points={max_points}: lower points_per_bandwidth, or "
+                "use a larger kernel_std (the samples are many bandwidths wide)"
+            )
+        dx = (hi - lo) / (n_points - 1)
+
+        pdf, t, cf = gaussian_kde_on_grid(samples, h, lo, dx, n_points, cf_padding)
+        x = lo + dx * np.arange(n_points).reshape((-1,) + (1,) * len(self.shape))
+        pdf, cdf = normalize_with_antiderivative(pdf, x)
+
+        estimate = LinearApproxDistribution(self.shape).rename(
+            f"Fast estimate of {self.name}"
+        )
+        estimate.set_method("pdf", x, pdf)
+        estimate.set_method("cdf", x, cdf)
+        # The cdf has plateaus between distant samples
+        estimate.set_method("icdf", cdf, x, left_continuous=True)
+        estimate.set_method("cf", t, cf)
+        estimate.set_property("mean", self.mean)
+        estimate.set_property("var", self.var)
+        return estimate

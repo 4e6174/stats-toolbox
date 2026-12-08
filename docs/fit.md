@@ -68,10 +68,44 @@ KDEDistribution(
 
 Scott's rule is the optimal bandwidth for a normal density, and tends to oversmooth multimodal ones: give a smaller `kernel_std` for those.
 
-## 5. Errors
+## 5. Fast estimate of a `KDEDistribution`
+
+Evaluating a `KDEDistribution` averages over all its samples: a `pdf` on 4096 points costs about 30 s for 2e5 samples, and its memory grows with the number of samples. `fast_estimate` computes the estimate once on a regular grid, by linear binning of the samples and FFT, in `O(n_samples + M log M)` for `M` grid points, and returns a `LinearApproxDistribution` (see [linear_interpolation.md](linear_interpolation.md)) with `pdf`, `cdf`, `icdf`, `cf`, `mean` and `var`, so that `sample` is available.
+
+```python
+kde = KDEDistribution().fit(rng.lognormal(size=(20000, 2)))
+# About 1 ms per element, against 650 ms for one pdf of the kde on 4096 points
+estimate = kde.fast_estimate()
+estimate.pdf(1.0)  # shape (2,), close to kde.pdf(1.0)
+estimate.icdf(0.5)
+estimate.sample(3, rng=rng)  # shape (3, 2)
+```
+
+| Parameter | Role |
+|---|---|
+| `points_per_bandwidth` | Grid points per bandwidth, 10 by default. The main accuracy knob: the error is about `(1 / points_per_bandwidth)^2` |
+| `n_kernel_std` | Margin on each side of the samples, in bandwidths, 8 by default: the mass left out is about 1e-15 |
+| `cf_padding` | Zero-padding factor of the Fourier transform, at least 2, 16 by default. It refines the frequencies of the `cf` as in [approximation.md](approximation.md) |
+| `max_points` | Upper bound on the number of grid points. `GridError` beyond: lower `points_per_bandwidth`, or use a larger `kernel_std` (heavy tails make the range of the samples many bandwidths wide) |
+
+Measured on one element, the largest relative error of the `pdf` against the exact estimate:
+
+| Samples | n | dx / h | Exact | `fast_estimate` | Largest relative error |
+|---|---|---|---|---|---|
+| Normal | 2e4 | 0.07 | 650 ms | 0.7 ms | 1.5e-5 |
+| Normal | 2e5 | 0.03 | 29 s | 4.9 ms | 1.5e-6 |
+| Lognormal | 2e5 | 0.41 | 5 s | 5.3 ms | 4.0e-3 |
+| Lognormal | 2e5 | 0.10 | 27 s | 3.8 ms | 2.5e-4 |
+
+`dx` is the grid step and `h` the bandwidth. Use it when there are many samples and many evaluations, or when the estimate feeds other computations (`relax`, `convolve`, a censoring). For a few evaluations on few samples, the exact `KDEDistribution` is as fast and has no grid error.
+
+The result is a snapshot: a later `fit` of the `KDEDistribution` does not change it. Its `mean` and `var` are the exact ones of the estimate. Its `cf` is the one of the binned samples: it agrees with the exact `cf` at low frequencies, and the kernel damps the difference at high ones. The grid has a number of points common to all the elements, so that a batch of estimates has a finer grid than its elements alone would.
+
+## 6. Errors
 
 | Error | Meaning |
 |---|---|
 | `NotFittedError` | The distribution is used before `fit` |
 | `ShapeError` | Fewer samples than required, or a `kernel_std` that does not broadcast to the shape of the samples |
 | `InvalidArgumentError` | Non finite samples, samples outside the domain (negative for an `Exponential`), or a fitted parameter that is not strictly positive: all the samples of an element are equal for a `Normal`, or a `KDEDistribution` with Scott's rule |
+| `GridError` | `fast_estimate` needs more grid points than `max_points` |

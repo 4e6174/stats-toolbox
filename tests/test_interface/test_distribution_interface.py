@@ -8,8 +8,11 @@ from conftest import Built, make_input
 
 from stats_toolbox.distribution import (
     Exponential,
+    KDEDistribution,
     LinearApproxDistribution,
     Normal,
+    lighten,
+    relax,
 )
 from stats_toolbox.distribution.parametric.core import Parameters
 from stats_toolbox.distribution.special import PlaceholderDistribution
@@ -101,6 +104,44 @@ def test_parameters_refuse_values_outside_their_domain():
     for params, positive in cases:
         with pytest.raises(InvalidArgumentError):
             Parameters(params, positive=positive)
+
+
+def test_kde_fast_estimate_refuses_invalid_arguments():
+    """fast_estimate raises InvalidArgumentError for an argument out of its domain, and GridError for a grid that
+    needs more points than max_points."""
+    kde = KDEDistribution(np.random.default_rng(0).normal(size=100))
+    for kwargs in [
+        {"points_per_bandwidth": 0.0},
+        {"n_kernel_std": 0.0},
+        {"cf_padding": 1},
+        {"max_points": 1},
+    ]:
+        with pytest.raises(InvalidArgumentError):
+            kde.fast_estimate(**kwargs)
+    with pytest.raises(GridError):
+        kde.fast_estimate(max_points=64)
+
+
+@pytest.mark.parametrize("approximate", [relax, lighten])
+def test_grid_approximation_errors(approximate):
+    """relax and lighten raise InvalidArgumentError for an argument out of its domain, UnsupportedOperationError
+    when none of pdf, cdf, icdf, cf is provided, and GridError for a cdf that does not tend to 0 and 1."""
+    for kwargs in [
+        {"n_points": 1},
+        {"tail_mass": 0.0},
+        {"tail_mass": 1.0},
+        {"cf_step": 0.0},
+        {"min_width": 0.0},
+        {"cf_padding": 0},
+    ]:
+        with pytest.raises(InvalidArgumentError):
+            approximate(Normal(), **kwargs)
+    with pytest.raises(UnsupportedOperationError):
+        approximate(PlaceholderDistribution(()))
+    flat = PlaceholderDistribution(())
+    flat.set_method("cdf", lambda x: np.full(np.shape(x), 0.5))
+    with pytest.raises(GridError):
+        approximate(flat)
 
 
 def test_mean_and_var_have_distribution_shape(built: Built):
