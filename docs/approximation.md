@@ -1,6 +1,6 @@
-# Relaxing a distribution with `relax`
+# Approximating a distribution on a grid
 
-`relax` turns a distribution into a continuous approximation of itself, with all of `pdf`, `cdf`, `icdf`, `cf`, `mean` and `var`. This note explains what it is for, then what is delegated, how the missing parts are built, the parameters and the errors.
+`relax` and `lighten` approximate a distribution on a regular grid, and rebuild its methods from this grid by piecewise linear interpolation. `relax` fills the gaps of a distribution, `lighten` makes it fast to evaluate. This note explains what they are for, how to choose, how the grid approximation is built, the parameters, the accuracy and the errors.
 
 ## Purpose
 
@@ -11,9 +11,11 @@ Workflows of probabilistic computation often need to access a whole set of metho
 - a distribution defined by a list of quantiles, typically the output of a quantile regression, offers only a `cdf` or `icdf` interpolated between them, with no density, no `cf` and no moments.
 - a distribution wrapped from a single function (see `PlaceholderDistribution`) offers only that function;
 
+Others provide everything but are slow: a deep stack of transforms (a censored mixture of truncated laws), a mixture with many components, a kernel density estimate on many samples, or a function wrapped by `PlaceholderDistribution` that is costly to evaluate. Every call to `pdf`, `cdf`, `icdf` or `cf` goes through the whole stack again.
+
 Yet computation steps of a workflow may need exactly what is missing: sampling by inversion needs the `icdf`, `convolve` needs the `pdf` or the `cf`, a comparison of two laws or the computation of a risk measure may need their `cdf` or their moments, etc.
 
-`relax` fills these gaps. It approximates the distribution on a regular grid covering almost all of its probability, then rebuilds every missing method from this grid by piecewise linear interpolation, so that the result can go anywhere a continuous distribution is expected. What the distribution already provides is kept exactly, and only the rest is approximated.
+`relax` fills these gaps. It approximates the distribution on a regular grid covering almost all of its probability, then rebuilds every missing method from this grid by piecewise linear interpolation, so that the result can go anywhere a continuous distribution is expected. What the distribution already provides is kept exactly, and only the rest is approximated. `lighten` evaluates the distribution once on this grid and keeps only the interpolated grids: every later call is an interpolation, whatever the cost of the original.
 
 **This has a price: mathematical precision is relaxed.** The approximated parts are piecewise linear functions on a finite grid, not the original expressions, and they are exact only up to the resolution of the grid. Increasing `n_points` improves them. The point mass shows the effect well:
 
@@ -29,6 +31,8 @@ dirac.pdf(1e-6)  # 0.0: the peak is a few 1e-9 wide
 A `Dirac` has no density and lives on the single point 0, so it puts no mass on 1e-9. After relaxation it has a density: a very narrow peak, of mass 1 and width a few 1e-9 around 0, which is positive at points other than 0. It is no longer strictly concentrated at 0. The methods `Dirac` already provides (`cdf`, `icdf`, `cf`, `mean`, `var`) stay exact, and the approximated ones are consistent with them only up to this width.
 
 ## 1. Quick start
+
+`relax`:
 
 ```python
 import numpy as np
@@ -69,16 +73,50 @@ relaxed.icdf(
 )  # about 1.82: beyond the extreme quantiles, the cdf is extended linearly up to 0 and 1
 ```
 
-The result is a `PlaceholderDistribution` of the same shape as the input, named `Relaxed <name>`. It is a snapshot: later changes of the input are not followed by the approximated parts.
+`lighten`:
 
-## 2. What is delegated, what is approximated
+```python
+import time
 
-A method or a property is *provided* if calling it does not raise `UnsupportedOperationError`. Any other error, `NotFittedError` for instance, is raised by `relax`. At least one of `pdf`, `cdf`, `icdf` and `cf` is required.
+from stats_toolbox.distribution import Gamma, lighten
+from stats_toolbox.transforms import Bounds, CensoredDistribution, MixtureDistribution
 
-- Provided methods and properties are delegated to the input, unchanged. If all of them are provided, no grid is built.
-- The others are built by piecewise linear interpolation, as in `LinearApproxDistribution` (see [linear_interpolation.md](linear_interpolation.md)): outside the grid, `pdf` and `cf` are 0, `cdf` and `icdf` are extrapolated, and `cdf` is clipped to [0, 1].
+# A stack of transforms: every call to the cdf goes through the censoring and the mixture
+mixture = MixtureDistribution(
+    [Gamma(2.0, 5.0), Gamma(3.0, 20.0), Gamma(5.0, 8.0)], [0.5, 0.3, 0.2]
+)
+censored = CensoredDistribution(mixture, Bounds(lower=2.0, upper=100.0))
+light = lighten(censored)  # evaluated once on a grid
 
-## 3. How the missing parts are built
+x = np.linspace(0.0, 100.0, 100_000)
+for dist in (censored, light):  # the lightened one is about 10 times faster
+    start = time.perf_counter()
+    dist.cdf(x)
+    print(f"{dist.name}: {time.perf_counter() - start:.4f} s")
+
+light.cdf(50.0)  # close to censored.cdf(50.0), up to the interpolation
+light.icdf(0.9)  # available, although the mixture has no icdf
+light.sample(5, rng=0)
+```
+
+## 2. `relax` or `lighten`
+
+| | `relax` | `lighten` |
+|---|---|---|
+| Result | `PlaceholderDistribution`, named `Relaxed <name>` | `LinearApproxDistribution`, named `Light <name>` |
+| Methods and properties provided by the input | Delegated, exact | Replaced by their interpolation, except `mean` and `var`, read once from the input |
+| Missing ones | Interpolated | Interpolated |
+| Cost of a later call | That of the input for the delegated methods | An interpolation |
+| If everything is provided | No grid is built | The grid is built |
+| Purpose | Fill the gaps, keep exactness | Speed |
+
+Both results have the shape of the input, and are snapshots: later changes of the input (a new `fit`) are not followed by the approximated parts, nor by anything in the result of `lighten`.
+
+A method or a property is *provided* if calling it does not raise `UnsupportedOperationError`. Any other error, `NotFittedError` for instance, is raised by `relax` and `lighten`. At least one of `pdf`, `cdf`, `icdf` and `cf` is required.
+
+The approximated methods are piecewise linear, as in `LinearApproxDistribution` (see [linear_interpolation.md](linear_interpolation.md)): outside the grid, `pdf` and `cf` are 0, `cdf` and `icdf` are extrapolated, and `cdf` is clipped to [0, 1]. `sample` is available as soon as `icdf` is.
+
+## 3. How the grid approximation is built
 
 **Extent.** The grid covers an interval holding all but `tail_mass` of the probability, on each element. It comes from the first source available among:
 
@@ -96,14 +134,14 @@ An element whose extent is narrower than `min_width` (relative to `max(1, |cente
 
 **Pivot.** On the regular grid of `n_points` points, the cdf `F` and the pdf `f` are taken from the first source available among `cdf`, `pdf`, `icdf` and `cf`. `F` is rescaled to go from 0 to 1, and `f` to integrate to 1. When the source does not give one of them, it is the finite difference of the other, or the inverse Fourier transform of the `cf`.
 
-**Missing parts.** From `F` and `f`:
+**Interpolated parts.** From `F` and `f`:
 
-| Missing | Construction |
+| Part | Construction |
 |---|---|
 | `pdf`, `cdf` | `f` and `F` on the grid |
 | `icdf` | The inverse of `F`, with the repeated values of its plateaus (see [linear_interpolation.md](linear_interpolation.md)) |
 | `cf` | Fourier transform of `f`, zero-padded `cf_padding` times |
-| `mean`, `var` | Integrals of `F` and `x F` over the grid |
+| `mean`, `var` | Integrals of `F` and `x F` over the grid. `lighten` keeps those of the input when it provides them |
 
 ## 4. Parameters
 
@@ -119,6 +157,7 @@ An element whose extent is narrower than `min_width` (relative to `max(1, |cente
 
 ## 5. Accuracy
 
+- `lighten` rebuilds the `cf` from `f`, even when the input provides it. For a distribution with an atom, whose `cf` `relax` keeps exactly, the atom becomes a narrow peak of the grid.
 - The values of `mean` and `var` computed from the grid ignore the mass of the tails, `tail_mass`.
 - The `cf` is accurate up to the interpolation, and `cf(0)` differs from 1 by about 1e-8, also for a distribution with an atom at a bound of the grid (censored): the end points of the pdf count for half in the Fourier transform, as in the trapezoidal rule that normalizes it.
 - The interpolation of the `cf` is linear between frequencies spaced by `2 pi / (cf_padding * width of the grid)`: for a distribution whose standard deviation is a sizable fraction of the width of its grid, it biases the quantiles of a convolution in the tails, and `cf_padding` must be raised (64 or more), see §4.
@@ -126,7 +165,7 @@ An element whose extent is narrower than `min_width` (relative to `max(1, |cente
 
 ## 6. Errors
 
-`InvalidArgumentError` if `n_points < 2`, `tail_mass` is not in (0, 1), `cf_step <= 0`, `min_width <= 0` or `cf_padding < 1`. `UnsupportedOperationError` if none of `pdf`, `cdf`, `icdf` and `cf` is provided. `GridError` when the grid cannot be built:
+The errors are those of `relax` and `lighten`. `InvalidArgumentError` if `n_points < 2`, `tail_mass` is not in (0, 1), `cf_step <= 0`, `min_width <= 0` or `cf_padding < 1`. `UnsupportedOperationError` if none of `pdf`, `cdf`, `icdf` and `cf` is provided. `GridError` when the grid cannot be built:
 
 | Case | What to do |
 |---|---|
@@ -135,3 +174,5 @@ An element whose extent is narrower than `min_width` (relative to `max(1, |cente
 | The `pdf` does not integrate to 1 on the final grid, within 1e-3 | A narrow peak is undersampled: increase `n_points` |
 | The extent is not finite for some element | Decrease `tail_mass`, or check the source of the extent |
 | The `cdf` is constant on the grid | Check the source of the extent |
+
+The only difference: when the input provides everything, `relax` returns without building a grid, so it cannot raise a `GridError`, while `lighten` always builds it.

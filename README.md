@@ -12,10 +12,11 @@ Everything works on batches: a distribution object holds an array of independent
 
 - Parametric laws: `Normal`, `Exponential`, `Gamma`, `Beta`
 - Standard laws, without parameter: `Uniform` on [0, 1] and `Dirac` at 0, both of shape `()`. Move or rescale them with `AffineTransformationDistribution`
-- `KDEDistribution`: gaussian kernel density estimate from observed samples
+- `KDEDistribution`: gaussian kernel density estimate from observed samples, with a fast grid approximation (`fast_estimate`)
 - `LinearApproxDistribution`: distribution defined by piecewise linear approximations on grids
 - `PlaceholderDistribution`: empty distribution created from its shape, whose methods (`pdf`, `cdf`, `icdf`, `cf`) and properties (`mean`, `var`) you set yourself, for example to wrap a function or build a test double
-- `relax`: continuous approximation of a distribution, whose methods and moments it does not provide are approximated on a grid, see [Relaxing a distribution](docs/relax.md)
+- `relax`: continuous approximation of a distribution, whose methods and moments it does not provide are approximated on a grid, see [Approximating a distribution](docs/approximation.md)
+- `lighten`: light approximation of a slow distribution, whose methods are all replaced by their interpolation on a grid, see [Approximating a distribution](docs/approximation.md)
 
 `Normal`, `Exponential` and `KDEDistribution` can be created empty and fitted in place on observed samples with `fit`, see [Fitting distributions](docs/fit.md).
 
@@ -73,5 +74,5 @@ Then see the tools at work on concrete cases, in [notebooks/](notebooks/). They 
 - [Sums of independent variables](docs/convolution.md): choice of the grid, accuracy, advanced API on arrays
 - [Piecewise linear interpolation](docs/linear_interpolation.md): grids, exactness, repeated values for icdfs, shapes
 - [Fitting distributions](docs/fit.md): distributions that can be fitted on samples, estimators, rules and errors
-- [Relaxing a distribution](docs/relax.md): `relax`, approximating the methods and moments a distribution does not provide
+- [Approximating a distribution](docs/approximation.md): `relax` and `lighten`, filling the gaps of a distribution or making it fast to evaluate
 - [Tests](docs/tests.md): organization of the tests, and what to write when adding a distribution
