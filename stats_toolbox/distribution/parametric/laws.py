@@ -7,9 +7,11 @@ from scipy.special import (
     betaln,
     erf,
     erfinv,
+    expit,
     gammainc,
     gammaincinv,
     gammaln,
+    logit,
     xlog1py,
     xlogy,
 )
@@ -270,6 +272,164 @@ class Beta(ParametricDistribution):
 
     def _icdf(self, x: Probability) -> Value:
         return betaincinv(self._alpha, self._beta, x)
+
+    def _cf(self, t: Frequency) -> CharacteristicValue:
+        raise UnsupportedOperationError.of("cf", self)
+
+
+@support(lower=0.0, open_lower=True)
+class LogNormal(FitMixin, ParametricDistribution):
+    """Log-normal distribution on [0, +inf): exp(X) for X normal. The characteristic function is not available.
+
+    mu and sigma are the mean and standard deviation of the logarithm of the variable, not of the variable itself.
+
+    Math:
+        f(x) = exp(-(ln(x) - mu)^2 / (2 * sigma^2)) / (x * sigma * sqrt(2 * pi))
+
+    Args:
+        mu (BroadcastableFloat | None): Mean of the logarithm. exp(mu) is the median and a scale. If omitted along
+            with sigma, the distribution is not fitted: call fit before use.
+        sigma (BroadcastableFloat | None): Standard deviation of the logarithm, strictly positive. If omitted along
+            with mu, the distribution is not fitted: call fit before use.
+    """
+
+    _cls_default_name: ClassVar[str] = "LogNormal"
+
+    def __init__(
+        self,
+        mu: BroadcastableFloat | None = None,
+        sigma: BroadcastableFloat | None = None,
+    ):
+        if mu is None and sigma is None:
+            return
+        if mu is None or sigma is None:
+            raise InvalidArgumentError(
+                "mu and sigma must be given together, or both omitted to fit the distribution"
+            )
+        self._params = Parameters(
+            {labels.MU: mu, labels.SIGMA: sigma}, positive=[labels.SIGMA]
+        )
+        self._set_fitted()
+
+    def fit(self, samples: Value) -> Self:
+        """Fit by maximum likelihood: mu and sigma are the empirical mean and standard deviation (biased estimator,
+        normalized by n) of the logarithm of the samples.
+
+        Args:
+            samples (Value): Observed samples, strictly positive, not all equal. Shape (n_samples, *shape).
+
+        Returns:
+            Self: The fitted distribution.
+        """
+        samples = read_only_array(samples)
+        check_sufficient_size(samples, axis=0, min_size=2)
+        check_finite("samples", samples)
+        check_domain("samples", samples, samples > 0, "strictly positive")
+        log_samples = np.log(samples)
+        self._params = Parameters(
+            {
+                labels.MU: log_samples.mean(axis=0),
+                labels.SIGMA: log_samples.std(axis=0),
+            },
+            positive=[labels.SIGMA],
+        )
+        self._set_fitted()
+        return self
+
+    @property
+    def _mu(self) -> BroadcastableFloat:
+        return self.params.get(labels.MU)
+
+    @property
+    def _sigma(self) -> BroadcastableFloat:
+        return self.params.get(labels.SIGMA)
+
+    @property
+    def _mean(self) -> BroadcastableFloat:
+        return np.exp(self._mu + self._sigma**2 / 2)
+
+    @property
+    def _var(self) -> BroadcastableFloat:
+        # expm1 against the cancellation of exp(sigma^2) - 1 for a small sigma
+        return np.expm1(self._sigma**2) * np.exp(2 * self._mu + self._sigma**2)
+
+    def _pdf(self, x: Value) -> Density:
+        return np.exp(-((np.log(x) - self._mu) ** 2) / (2 * self._sigma**2)) / (
+            x * self._sigma * np.sqrt(2 * np.pi)
+        )
+
+    def _cdf(self, x: Value) -> Probability:
+        return (1 / 2) * (1 + erf((np.log(x) - self._mu) / (np.sqrt(2) * self._sigma)))
+
+    def _icdf(self, x: Probability) -> Value:
+        return np.exp(self._mu + np.sqrt(2) * self._sigma * erfinv(2 * x - 1))
+
+    def _cf(self, t: Frequency) -> CharacteristicValue:
+        raise UnsupportedOperationError.of("cf", self)
+
+
+@support(lower=0.0, open_lower=True)
+class LogLogistic(ParametricDistribution):
+    """Log-logistic distribution on [0, +inf): the logarithm of the variable follows a logistic distribution. The
+    characteristic function is not available.
+
+    The mean is finite for beta > 1 and the variance for beta > 2: they are infinite otherwise.
+
+    Math:
+        f(x) = (beta / alpha) * (x / alpha)^(beta - 1) / (1 + (x / alpha)^beta)^2
+
+    Args:
+        alpha (BroadcastableFloat): Scale parameter and median, strictly positive.
+        beta (BroadcastableFloat): Shape parameter, strictly positive. The tail decreases as x^(-beta).
+    """
+
+    _cls_default_name: ClassVar[str] = "LogLogistic"
+
+    def __init__(self, alpha: BroadcastableFloat, beta: BroadcastableFloat):
+        self._params = Parameters(
+            {labels.ALPHA: alpha, labels.BETA: beta},
+            positive=[labels.ALPHA, labels.BETA],
+        )
+
+    @property
+    def _alpha(self) -> BroadcastableFloat:
+        return self.params.get(labels.ALPHA)
+
+    @property
+    def _beta(self) -> BroadcastableFloat:
+        return self.params.get(labels.BETA)
+
+    @property
+    def _mean(self) -> BroadcastableFloat:
+        # E[X] = alpha * (pi / beta) / sin(pi / beta), and sinc(u) = sin(pi u) / (pi u). Infinite for beta <= 1,
+        # where beta is replaced by a valid value to avoid a division by zero
+        finite = self._beta > 1
+        beta = np.where(finite, self._beta, 2.0)
+        return np.where(finite, self._alpha / np.sinc(1 / beta), np.inf)
+
+    @property
+    def _var(self) -> BroadcastableFloat:
+        # Infinite for beta <= 2 (the mean is not even defined for beta <= 1)
+        finite = self._beta > 2
+        beta = np.where(finite, self._beta, 3.0)
+        return np.where(
+            finite,
+            self._alpha**2 * (1 / np.sinc(2 / beta) - 1 / np.sinc(1 / beta) ** 2),
+            np.inf,
+        )
+
+    def _pdf(self, x: Value) -> Density:
+        # Log-space against the overflow of (x / alpha)^beta
+        log_ratio = np.log(x / self._alpha)
+        return (self._beta / self._alpha) * np.exp(
+            (self._beta - 1) * log_ratio - 2 * np.logaddexp(0, self._beta * log_ratio)
+        )
+
+    def _cdf(self, x: Value) -> Probability:
+        return expit(self._beta * np.log(x / self._alpha))
+
+    def _icdf(self, x: Probability) -> Value:
+        return self._alpha * np.exp(logit(x) / self._beta)
 
     def _cf(self, t: Frequency) -> CharacteristicValue:
         raise UnsupportedOperationError.of("cf", self)
