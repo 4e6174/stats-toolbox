@@ -48,10 +48,11 @@ Two ways to use the catalog:
 
 ## 3. Adding a distribution
 
-0. **Implement `_mean` and `_var`** (alongside `_pdf`, `_cdf`, `_icdf` and `_cf`), broadcastable to `shape`: `Distribution.mean` and `Distribution.var` take care of the cast and the broadcast. Raise `UnsupportedOperationError` there if a moment is not available.
+0. **Implement `_mean` and `_var`** (alongside `_pdf`, `_cdf`, `_icdf` and `_cf`), broadcastable to `shape`: `Distribution.mean` and `Distribution.var` take care of the cast and the broadcast. A moment can fail to be finite in two ways, to keep apart: if it is defined and infinite (the mean of a `LogLogistic` for `beta <= 1`), return `inf`, element by element, and document the condition; if it cannot be computed (the mean of a `TruncatedDistribution` or of a `CensoredDistribution`, which would need a numerical integral), raise `UnsupportedOperationError`.
 1. **Add a `Case` to `CASES`.** The interface and global consistency are then tested on it, without writing any test.
    - Choose parameters in a moderate range, and note it in a comment if it constrains `mass`.
    - Set `support` and `mass`. `mass` must hold all the mass for every parameter drawn: the integrals of the pdf are computed on it.
+   - If the formulas of the pdf or of the cdf diverge on a bound of the support (a log or a division at 0), declare the bound open in the implementation, with `@support(..., open_lower=True)`: the methods are then never called on it, and the pdf is 0 there.
    - For an approximated distribution, start with the default `Precision`, look at the errors of the failing properties, and relax only those, with a comment explaining where the error comes from and the value measured.
    - A case that is only meant for the interface tests (for instance bounds that differ per element) keeps `mass=None`.
 2. **Add one or two tests to `test_distribution_specific_properties.py`.** Aim at the identity that defines the distribution, or a known limit case: Gamma of shape 1 is an Exponential, a KDE is a mixture of normals, a censored distribution has atoms at its bounds. Use small explicit parameters, without the catalog.

@@ -10,7 +10,7 @@ Everything works on batches: a distribution object holds an array of independent
 
 **Distributions** (`stats_toolbox.distribution`). All share one interface: `pdf`, `cdf`, `icdf`, `cf`, `mean`, `var` and `sample`, with seed control through `rng`.
 
-- Parametric laws: `Normal`, `Exponential`, `Gamma`, `Beta`
+- Parametric laws: `Normal`, `Exponential`, `Gamma`, `Beta`, `LogNormal`, `LogLogistic`
 - Standard laws, without parameter: `Uniform` on [0, 1] and `Dirac` at 0, both of shape `()`. Move or rescale them with `AffineTransformationDistribution`
 - `KDEDistribution`: gaussian kernel density estimate from observed samples, with a fast grid approximation (`fast_estimate`)
 - `LinearApproxDistribution`: distribution defined by piecewise linear approximations on grids
@@ -18,7 +18,7 @@ Everything works on batches: a distribution object holds an array of independent
 - `relax`: continuous approximation of a distribution, whose methods and moments it does not provide are approximated on a grid, see [Approximating a distribution](docs/approximation.md)
 - `lighten`: light approximation of a slow distribution, whose methods are all replaced by their interpolation on a grid, see [Approximating a distribution](docs/approximation.md)
 
-`Normal`, `Exponential` and `KDEDistribution` can be created empty and fitted in place on observed samples with `fit`, see [Fitting distributions](docs/fit.md).
+`Normal`, `Exponential`, `LogNormal` and `KDEDistribution` can be created empty and fitted in place on observed samples with `fit`, see [Fitting distributions](docs/fit.md).
 
 **Transforms** (`stats_toolbox.transforms`) build a new distribution from existing ones.
 

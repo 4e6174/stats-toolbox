@@ -31,10 +31,11 @@ The samples have shape `(n_samples, *shape)`: the first axis indexes the observa
 | Distribution | Method | Estimator | Requirements |
 |---|---|---|---|
 | `Exponential` | `fit(samples)` | Maximum likelihood: `mean` is the empirical mean | At least 1 sample, non negative |
+| `LogNormal` | `fit(samples)` | Maximum likelihood: `mu` and `sigma` are the empirical mean and standard deviation (biased, normalized by n) of the logarithm of the samples | At least 2 samples, strictly positive, not all equal |
 | `Normal` | `fit(samples)` | Maximum likelihood: `mean` is the empirical mean, `std` the empirical standard deviation normalized by n (biased) | At least 2 samples, not all equal |
 | `KDEDistribution` | `fit(samples, kernel_std=None)` | The samples are kept, the bandwidth is `kernel_std` (the one given to `fit`, else the one kept by the distribution), or Scott's rule `1.06 * s * n^(-1/5)` (`s`: empirical std normalized by n - 1) | Given `kernel_std`: at least 1 sample. Scott's rule: at least 2 samples, not all equal |
 
-The other parametric laws (`Gamma`, `Beta`) have no closed form maximum likelihood estimator, and cannot be fitted yet. The standard laws `Uniform` and `Dirac` have no parameter, there is nothing to fit.
+The other parametric laws (`Gamma`, `Beta`, `LogLogistic`) have no closed form maximum likelihood estimator, and cannot be fitted yet. The standard laws `Uniform` and `Dirac` have no parameter, there is nothing to fit.
 
 ## 3. Rules shared by the fits
 
@@ -107,5 +108,5 @@ The result is a snapshot: a later `fit` of the `KDEDistribution` does not change
 |---|---|
 | `NotFittedError` | The distribution is used before `fit` |
 | `ShapeError` | Fewer samples than required, or a `kernel_std` that does not broadcast to the shape of the samples |
-| `InvalidArgumentError` | Non finite samples, samples outside the domain (negative for an `Exponential`), or a fitted parameter that is not strictly positive: all the samples of an element are equal for a `Normal`, or a `KDEDistribution` with Scott's rule |
+| `InvalidArgumentError` | Non finite samples, samples outside the domain (negative for an `Exponential`, not strictly positive for a `LogNormal`), or a fitted parameter that is not strictly positive: all the samples of an element are equal for a `Normal` or a `LogNormal`, or a `KDEDistribution` with Scott's rule |
 | `GridError` | `fast_estimate` needs more grid points than `max_points` |
