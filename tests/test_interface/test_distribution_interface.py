@@ -10,11 +10,17 @@ from stats_toolbox.distribution import (
     Exponential,
     KDEDistribution,
     LinearApproxDistribution,
+    LogLogistic,
+    LogNormal,
     Normal,
     lighten,
     relax,
 )
-from stats_toolbox.distribution.parametric.core import Parameters
+from stats_toolbox.distribution.core import support
+from stats_toolbox.distribution.parametric.core import (
+    Parameters,
+    ParametricDistribution,
+)
 from stats_toolbox.distribution.special import PlaceholderDistribution
 from stats_toolbox.errors import (
     GridError,
@@ -89,6 +95,69 @@ def test_parameters_accept_lists_and_ints():
     assert dist.params.get("mean").dtype == np.float64
     assert dist.pdf(0.5).shape == (3,)
     assert Exponential([1, 2]).cf(0.5).shape == (2,)
+
+
+def test_lognormal_fit_leaves_the_distribution_unchanged_on_failure():
+    """fit raises InvalidArgumentError for samples that are not strictly positive, not finite or all equal, and
+    ShapeError for fewer than 2 samples, and an unfitted distribution stays unfitted."""
+    dist = LogNormal()
+    for samples, error in (
+        ([1.0, 0.0, 2.0], InvalidArgumentError),
+        ([1.0, -1.0, 2.0], InvalidArgumentError),
+        ([1.0, np.inf, 2.0], InvalidArgumentError),
+        ([2.0, 2.0, 2.0], InvalidArgumentError),
+        ([2.0], ShapeError),
+    ):
+        with pytest.raises(error):
+            dist.fit(samples)
+        assert not dist.is_fitted
+    with pytest.raises(InvalidArgumentError):
+        LogNormal(mu=0.0)
+
+
+def test_support_open_bounds_are_never_given_to_the_methods():
+    """With open bounds, _pdf and _cdf only receive points inside the support, and the bounds themselves get a pdf
+    of 0 and a cdf of 0 or 1, whereas closed bounds receive them."""
+    received = []
+
+    def toy(**bounds):
+        # support modifies the class in place: one class per case
+        class Toy(ParametricDistribution):
+            _params = Parameters({"a": 0.0})
+            _mean = _var = 0.0
+
+            def _pdf(self, x):
+                received.append(x)
+                return np.ones_like(x)
+
+            def _cdf(self, x):
+                received.append(x)
+                return 0.5 * np.ones_like(x)
+
+            _icdf = _cf = _pdf
+
+        return support(lower=0.0, upper=1.0, **bounds)(Toy)()
+
+    x = np.array([-1.0, 0.0, 0.5, 1.0, 2.0])
+    closed = toy()
+    np.testing.assert_array_equal(closed.pdf(x), [0, 1, 1, 1, 0])
+    np.testing.assert_array_equal(closed.cdf(x), [0, 0.5, 0.5, 1, 1])
+    assert 0.0 in received[0] and 1.0 in received[0]
+
+    received.clear()
+    opened = toy(open_lower=True, open_upper=True)
+    np.testing.assert_array_equal(opened.pdf(x), [0, 0, 1, 0, 0])
+    np.testing.assert_array_equal(opened.cdf(x), [0, 0, 0.5, 1, 1])
+    for points in received:
+        assert (points > 0.0).all() and (points < 1.0).all()
+
+
+def test_loglogistic_moments_are_infinite_for_a_small_shape():
+    """The mean of a LogLogistic is infinite for beta <= 1 and its var for beta <= 2, element by element, and finite
+    above."""
+    dist = LogLogistic(1.0, [0.5, 1.0, 1.5, 2.0, 2.5])
+    assert (np.isinf(dist.mean) == [True, True, False, False, False]).all()
+    assert (np.isinf(dist.var) == [True, True, True, True, False]).all()
 
 
 def test_parameters_refuse_values_outside_their_domain():

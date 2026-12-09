@@ -18,6 +18,8 @@ from stats_toolbox.distribution import (
     Gamma,
     KDEDistribution,
     LinearApproxDistribution,
+    LogLogistic,
+    LogNormal,
     Normal,
     PlaceholderDistribution,
     Uniform,
@@ -218,6 +220,34 @@ CASES = [
         moments=True,
         support=(0.0, 1.0),
         mass=(0.0, 1.0),
+    ),
+    # mu in [-0.5, 0.5], sigma in [0.2, 0.5]: the mass beyond 100 is below 1e-15. The kurtosis stays below 9, as the
+    # sampling tests need
+    Case(
+        name="lognormal",
+        factory=lambda p: LogNormal(p["mu"], p["sigma"]),
+        make_params=lambda rng, shape: {
+            "mu": np.asarray(rng.uniform(-0.5, 0.5, size=shape)),
+            "sigma": np.asarray(rng.uniform(0.2, 0.5, size=shape)),
+        },
+        methods=("pdf", "cdf", "icdf"),
+        moments=True,
+        support=(0.0, np.inf),
+        mass=(0.0, 100.0),
+    ),
+    # beta in [8, 12]: the kurtosis stays below 9, as the sampling tests need (it is infinite for beta <= 4). The mass
+    # beyond 100 is below 3e-14 in the worst case alpha = 2, beta = 8
+    Case(
+        name="loglogistic",
+        factory=lambda p: LogLogistic(p["alpha"], p["beta"]),
+        make_params=lambda rng, shape: {
+            "alpha": np.asarray(rng.uniform(0.5, 2, size=shape)),
+            "beta": np.asarray(rng.uniform(8, 12, size=shape)),
+        },
+        methods=("pdf", "cdf", "icdf"),
+        moments=True,
+        support=(0.0, np.inf),
+        mass=(0.0, 100.0),
     ),
     Case(
         name="kde",

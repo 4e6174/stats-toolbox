@@ -14,6 +14,8 @@ from stats_toolbox.distribution import (
     Exponential,
     Gamma,
     KDEDistribution,
+    LogLogistic,
+    LogNormal,
     Normal,
     Uniform,
 )
@@ -158,6 +160,59 @@ def test_beta_symmetry():
         dist.cdf(x), 1 - mirror.cdf(1 - x), rtol=1e-10, atol=1e-14
     )
     np.testing.assert_allclose(dist.pdf(x), mirror.pdf(1 - x), rtol=1e-10)
+
+
+# LogNormal
+
+
+def test_lognormal_is_exponential_of_normal():
+    """The logarithm of a LogNormal(mu, sigma) is N(mu, sigma): cdf(x) = Phi(ln x), pdf(x) = phi(ln x) / x, and icdf
+    is the exponential of the icdf of the Normal."""
+    mu, sigma = np.array([-1.0, 0.0, 0.5]), np.array([0.3, 1.0, 1.5])
+    dist, normal = LogNormal(mu, sigma), Normal(mu, sigma)
+    x = np.geomspace(1e-3, 50, 200)[:, None]
+    p = np.linspace(0.001, 0.999, 199)[:, None]
+    np.testing.assert_allclose(dist.cdf(x), normal.cdf(np.log(x)), rtol=1e-12)
+    np.testing.assert_allclose(dist.pdf(x), normal.pdf(np.log(x)) / x, rtol=1e-12)
+    np.testing.assert_allclose(dist.icdf(p), np.exp(normal.icdf(p)), rtol=1e-12)
+
+
+def test_lognormal_scale_change():
+    """exp(mu) is a scale: cdf(x) is the cdf of LogNormal(0, sigma) at x / exp(mu)."""
+    mu, sigma = np.array([-1.0, 0.0, 0.5]), np.array([0.3, 0.5, 1.0])
+    x = np.geomspace(1e-3, 50, 200)[:, None]
+    np.testing.assert_allclose(
+        LogNormal(mu, sigma).cdf(x),
+        LogNormal(0.0, sigma).cdf(x / np.exp(mu)),
+        rtol=1e-12,
+        atol=1e-15,
+    )
+
+
+# LogLogistic
+
+
+def test_loglogistic_median_and_inversion():
+    """alpha is the median, and 1 / X follows LogLogistic(1 / alpha, beta): cdf(x) = 1 - cdf'(1 / x) and
+    pdf(x) = pdf'(1 / x) / x^2."""
+    alpha, beta = np.array([0.5, 1.0, 3.0]), np.array([0.7, 2.0, 6.0])
+    dist, inverse = LogLogistic(alpha, beta), LogLogistic(1 / alpha, beta)
+    np.testing.assert_allclose(dist.cdf(alpha), 0.5, rtol=1e-14)
+    x = np.geomspace(1e-3, 50, 200)[:, None]
+    np.testing.assert_allclose(
+        dist.cdf(x), 1 - inverse.cdf(1 / x), rtol=1e-10, atol=1e-14
+    )
+    np.testing.assert_allclose(dist.pdf(x), inverse.pdf(1 / x) / x**2, rtol=1e-10)
+
+
+def test_loglogistic_scale_change():
+    """alpha is a scale: cdf(x) is the cdf of LogLogistic(1, beta) at x / alpha, and icdf is multiplied by alpha."""
+    alpha, beta = np.array([0.5, 1.0, 3.0]), np.array([0.7, 2.0, 6.0])
+    dist, unit = LogLogistic(alpha, beta), LogLogistic(1.0, beta)
+    x = np.geomspace(1e-3, 50, 200)[:, None]
+    p = np.linspace(0.001, 0.999, 199)[:, None]
+    np.testing.assert_allclose(dist.cdf(x), unit.cdf(x / alpha), rtol=1e-12)
+    np.testing.assert_allclose(dist.icdf(p), alpha * unit.icdf(p), rtol=1e-12)
 
 
 # KDE
