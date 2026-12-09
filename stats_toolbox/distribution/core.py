@@ -181,27 +181,60 @@ class Distribution(NamingMixin, ABC):
             ) from error
 
 
-def support(lower: float = -np.inf, upper: float = np.inf):
-    """Class decorator restricting _pdf and _cdf to [lower, upper]: outside, the pdf is 0 and the cdf 0 or 1."""
+def support(
+    lower: float = -np.inf,
+    upper: float = np.inf,
+    open_lower: bool = False,
+    open_upper: bool = False,
+):
+    """Class decorator restricting _pdf and _cdf to [lower, upper]: outside, the pdf is 0 and the cdf 0 or 1.
+
+    An open bound (open_lower, open_upper) is excluded from the support: _pdf and _cdf are never called on it, so
+    they may diverge there (a log, a division): the pdf is 0 and the cdf 0 or 1 at the bound itself, and _pdf and
+    _cdf receive an arbitrary point inside the support instead, whose result is discarded.
+    """
     if not lower < upper:
         raise InvalidArgumentError(
             f"The support needs lower < upper, got [{lower}, {upper}]"
         )
 
+    # Point inside the support, standing for the open bounds: an ordinary value, so that no computation under- or
+    # overflows on it
+    if np.isfinite(lower) and np.isfinite(upper):
+        interior = (lower + upper) / 2
+    elif np.isfinite(lower):
+        interior = lower + 1.0
+    elif np.isfinite(upper):
+        interior = upper - 1.0
+    else:
+        interior = 0.0
+
+    def inside_points(x: Value) -> Value:
+        # Clip to the support, and move the open bounds to the interior point
+        x = np.clip(x, lower, upper)
+        if open_lower:
+            x = np.where(x <= lower, interior, x)
+        if open_upper:
+            x = np.where(x >= upper, interior, x)
+        return x
+
     def restrict_pdf(method):
         @wraps(method)
         def wrapper(self: Distribution, x: Value) -> Density:
             # x is already broadcast to the output shape by Distribution._evaluate_method
-            inside = method(self, np.clip(x, lower, upper))
-            return np.where((x < lower) | (x > upper), 0.0, inside)
+            inside = method(self, inside_points(x))
+            below = (x <= lower) if open_lower else (x < lower)
+            above = (x >= upper) if open_upper else (x > upper)
+            return np.where(below | above, 0.0, inside)
 
         return wrapper
 
     def restrict_cdf(method):
         @wraps(method)
         def wrapper(self: Distribution, x: Value) -> Probability:
-            inside = method(self, np.clip(x, lower, upper))
-            return np.where(x < lower, 0.0, np.where(x >= upper, 1.0, inside))
+            inside = method(self, inside_points(x))
+            below = (x <= lower) if open_lower else (x < lower)
+            return np.where(below, 0.0, np.where(x >= upper, 1.0, inside))
 
         return wrapper
 
