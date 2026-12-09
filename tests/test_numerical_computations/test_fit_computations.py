@@ -5,7 +5,7 @@ Values of the fits: estimators against their definition.
 import numpy as np
 import pytest
 
-from stats_toolbox.distribution import Exponential, KDEDistribution, Normal
+from stats_toolbox.distribution import Exponential, KDEDistribution, LogNormal, Normal
 from stats_toolbox.errors import NotFittedError
 
 
@@ -39,6 +39,28 @@ def test_exponential_fit_is_maximum_likelihood():
 
     for dmean in (0.05, -0.05):
         nearby = Exponential(fitted.mean + dmean)
+        assert (log_likelihood(fitted) > log_likelihood(nearby)).all()
+
+
+def test_lognormal_fit_is_maximum_likelihood():
+    """The fitted LogNormal has the mean and the biased std of the log of the samples, and maximizes the
+    log-likelihood: the likelihood is lower at nearby parameters."""
+    samples = np.random.default_rng(0).lognormal([[1.0, -2.0]], [[0.5, 1.5]], (50, 2))
+    fitted = LogNormal().fit(samples)
+    assert fitted.is_fitted
+    np.testing.assert_allclose(
+        fitted.params.get("mu"), np.log(samples).mean(axis=0), rtol=1e-14
+    )
+    np.testing.assert_allclose(
+        fitted.params.get("sigma"), np.log(samples).std(axis=0), rtol=1e-14
+    )
+
+    def log_likelihood(dist):
+        return np.log(dist.pdf(samples)).sum(axis=0)
+
+    mu, sigma = fitted.params.get("mu"), fitted.params.get("sigma")
+    for dmu, dsigma in ((0.05, 0.0), (-0.05, 0.0), (0.0, 0.05), (0.0, -0.05)):
+        nearby = LogNormal(mu + dmu, sigma + dsigma)
         assert (log_likelihood(fitted) > log_likelihood(nearby)).all()
 
 

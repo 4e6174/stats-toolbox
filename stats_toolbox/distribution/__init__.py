@@ -9,6 +9,8 @@ from stats_toolbox.distribution.parametric import (
     Beta,
     Exponential,
     Gamma,
+    LogLogistic,
+    LogNormal,
     Normal,
 )
 from stats_toolbox.distribution.special import PlaceholderDistribution
@@ -22,6 +24,8 @@ __all__: list[str] = [
     "Gamma",
     "KDEDistribution",
     "LinearApproxDistribution",
+    "LogLogistic",
+    "LogNormal",
     "Normal",
     "PlaceholderDistribution",
     "StandardDistribution",
