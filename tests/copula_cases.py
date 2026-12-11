@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from stats_toolbox.copula import Copula, IndependenceCopula
+from stats_toolbox.copula import Copula, GaussianCopula, IndependenceCopula
 
 
 @dataclass(frozen=True)
@@ -23,12 +23,27 @@ class CopulaCase:
         return self.factory(self.make_params(np.random.default_rng(0), shape, dim))
 
 
+def random_corr(rng: np.random.Generator, shape: tuple, dim: int) -> np.ndarray:
+    """Valid correlation matrices, shape (dim, dim, *shape): A A^T normalised, A of shape (*shape, dim, dim)."""
+    a = rng.normal(size=(*shape, dim, dim))
+    cov = a @ np.swapaxes(a, -1, -2)
+    std = np.sqrt(np.diagonal(cov, axis1=-2, axis2=-1))
+    corr = cov / (std[..., :, None] * std[..., None, :])
+    return np.moveaxis(corr, (-2, -1), (0, 1))
+
+
 COPULA_CASES = [
     CopulaCase(
         "independence",
         factory=lambda p: IndependenceCopula(**p),
         make_params=lambda rng, shape, dim: {"dim": dim},
         shapes=[()],
+    ),
+    CopulaCase(
+        "gaussian",
+        factory=lambda p: GaussianCopula(**p),
+        make_params=lambda rng, shape, dim: {"corr": random_corr(rng, shape, dim)},
+        has_cdf=False,
     ),
 ]
 

@@ -90,6 +90,8 @@ class Copula(NamingMixin, ABC):
                 f"Points must have shape ({self.dim}, ...) for a copula of dim {self.dim}, got {u.shape}"
             )
         out = broadcast_with_shape((u.shape[1:], self.shape), ("input", "copula"))
+        # Only the axes after the axis 0 broadcast on the right: add the missing unit axes right after it
+        u = u.reshape(self.dim, *[1] * (len(out) - u.ndim + 1), *u.shape[1:])
         res = np.asarray(method(np.broadcast_to(u, (self.dim, *out))))
         if res.shape != out or not res.flags.writeable:
             # Copy: the output is a writable array, not a read-only view

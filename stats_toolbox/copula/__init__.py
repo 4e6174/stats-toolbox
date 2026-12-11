@@ -6,6 +6,7 @@ the axis 0, on the left, and the batch is aligned on the right: points have shap
 """
 
 from stats_toolbox.copula.core import Copula
+from stats_toolbox.copula.gaussian import GaussianCopula
 from stats_toolbox.copula.independence import IndependenceCopula
 
-__all__: list[str] = ["Copula", "IndependenceCopula"]
+__all__: list[str] = ["Copula", "GaussianCopula", "IndependenceCopula"]

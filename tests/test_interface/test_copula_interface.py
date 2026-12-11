@@ -6,8 +6,13 @@ import numpy as np
 import pytest
 from copula_cases import case_ids, case_params
 
-from stats_toolbox.copula import Copula, IndependenceCopula
-from stats_toolbox.errors import BroadcastError, InvalidArgumentError, ShapeError
+from stats_toolbox.copula import Copula, GaussianCopula, IndependenceCopula
+from stats_toolbox.errors import (
+    BroadcastError,
+    InvalidArgumentError,
+    ShapeError,
+    UnsupportedOperationError,
+)
 
 PARAMS = case_params()
 IDS = case_ids()
@@ -101,7 +106,7 @@ def test_incompatible_batch(case, shape, dim):
     cop = case.build(shape, dim)
     with pytest.raises(BroadcastError):
         cop.pdf(np.full((dim, 5), 0.5))
-    with pytest.raises(BroadcastError):
+    with pytest.raises(ShapeError):
         cop.sample_broadcast(3, (5,))
 
 
@@ -109,3 +114,37 @@ def test_incompatible_batch(case, shape, dim):
 def test_independence_invalid_dim(dim):
     with pytest.raises(InvalidArgumentError):
         IndependenceCopula(dim)
+
+
+def _valid_corr():
+    return np.array([[1.0, 0.5], [0.5, 1.0]])
+
+
+@pytest.mark.parametrize(
+    "corr, error",
+    [
+        (np.ones((2, 3)), ShapeError),
+        (np.array([[1.0, 0.5], [0.4, 1.0]]), InvalidArgumentError),
+        (np.array([[2.0, 0.5], [0.5, 1.0]]), InvalidArgumentError),
+        (np.array([[1.0, 1.5], [1.5, 1.0]]), InvalidArgumentError),
+    ],
+    ids=["not square", "not symmetric", "diagonal not 1", "not positive definite"],
+)
+def test_gaussian_invalid_corr(corr, error):
+    with pytest.raises(error):
+        GaussianCopula(corr)
+
+
+def test_gaussian_cdf_is_unsupported():
+    with pytest.raises(UnsupportedOperationError):
+        GaussianCopula(_valid_corr()).cdf(np.array([0.3, 0.4]))
+
+
+def test_gaussian_corr_is_read_only_and_copied():
+    source = _valid_corr()
+    cop = GaussianCopula(source)
+    assert not cop.corr.flags.writeable
+    with pytest.raises(ValueError):
+        cop.corr[0, 1] = 0.0
+    source[0, 1] = source[1, 0] = 0.0
+    assert cop.corr[0, 1] == 0.5
