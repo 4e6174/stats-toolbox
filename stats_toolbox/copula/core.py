@@ -25,6 +25,36 @@ def check_dim(dim: int) -> int:
     return int(dim)
 
 
+def broadcast_points(
+    u: Value, dim: int, shape: Shape, label: str
+) -> tuple[NDArray[np.float64], Shape]:
+    """Check points of shape (dim, *rest) against an object of shape `shape`, and broadcast them.
+
+    Args:
+        u (Value): Points, with the axis of the dimension first.
+        dim (int): Expected size of the axis 0.
+        shape (Shape): Shape of the object, rest broadcasting with it.
+        label (str): Name of the object in the error messages.
+
+    Returns:
+        tuple[NDArray[np.float64], Shape]: Read-only view of the points broadcast to (dim, *out), and the output
+            shape out = broadcast(rest, shape).
+
+    Raises:
+        ShapeError: If u has no axis 0 or its size is not dim.
+        BroadcastError: If rest is not compatible with shape.
+    """
+    u = np.asarray(u, dtype=np.float64)
+    if u.ndim == 0 or u.shape[0] != dim:
+        raise ShapeError(
+            f"Points must have shape ({dim}, ...) for a {label} of dim {dim}, got {u.shape}"
+        )
+    out = broadcast_with_shape((u.shape[1:], shape), ("input", label))
+    # Only the axes after the axis 0 broadcast on the right: add the missing unit axes right after it
+    u = u.reshape(dim, *[1] * (len(out) - u.ndim + 1), *u.shape[1:])
+    return np.broadcast_to(u, (dim, *out)), out
+
+
 class Copula(NamingMixin, ABC):
     """Copula of dimension `dim`: joint distribution on [0, 1]^dim with uniform margins.
 
@@ -91,15 +121,8 @@ class Copula(NamingMixin, ABC):
     ) -> NDArray | np.generic:
         """Check and broadcast u against the copula shape, apply a method on it and return a writable result."""
         self._check_ready()
-        u = np.asarray(u, dtype=np.float64)
-        if u.ndim == 0 or u.shape[0] != self.dim:
-            raise ShapeError(
-                f"Points must have shape ({self.dim}, ...) for a copula of dim {self.dim}, got {u.shape}"
-            )
-        out = broadcast_with_shape((u.shape[1:], self.shape), ("input", "copula"))
-        # Only the axes after the axis 0 broadcast on the right: add the missing unit axes right after it
-        u = u.reshape(self.dim, *[1] * (len(out) - u.ndim + 1), *u.shape[1:])
-        res = np.asarray(method(np.broadcast_to(u, (self.dim, *out))))
+        u, out = broadcast_points(u, self.dim, self.shape, "copula")
+        res = np.asarray(method(u))
         if res.shape != out or not res.flags.writeable:
             # Copy: the output is a writable array, not a read-only view
             res = np.broadcast_to(res, out).copy()
