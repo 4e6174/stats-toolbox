@@ -6,7 +6,6 @@ from numpy.typing import NDArray
 
 from stats_toolbox._numpy_engine.checks import check_shapes
 from stats_toolbox.distribution.core import Distribution
-from stats_toolbox.distribution.utils import check_attr_set
 from stats_toolbox.errors import InvalidArgumentError, UnsupportedOperationError
 from stats_toolbox.typing import (
     BroadcastableFloat,
@@ -17,6 +16,7 @@ from stats_toolbox.typing import (
     Shape,
     Value,
 )
+from stats_toolbox.utils import check_attr_set
 
 METHODS = ("pdf", "cdf", "icdf", "cf")
 

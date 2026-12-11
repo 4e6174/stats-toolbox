@@ -6,12 +6,12 @@ from numpy.typing import NDArray
 
 from stats_toolbox._numpy_engine.checks import broadcast_with_shape
 from stats_toolbox.distribution.core import Distribution
-from stats_toolbox.distribution.utils import (
+from stats_toolbox.typing import BroadcastableFloat, Shape
+from stats_toolbox.utils import (
     check_finite,
     check_positive,
     read_only_array,
 )
-from stats_toolbox.typing import BroadcastableFloat, Shape
 
 
 def _broadcast_params_shape(params: dict[str, NDArray]) -> Shape:
