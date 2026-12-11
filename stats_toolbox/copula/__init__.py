@@ -1,0 +1,11 @@
+"""Copulas: joint distributions on [0, 1]^d with uniform margins.
+
+A copula has a `shape` (a batch of independent copulas) and a dimension `dim`. The axis of the dimension is always
+the axis 0, on the left, and the batch is aligned on the right: points have shape (dim, *rest) and samples
+(dim, n, *shape).
+"""
+
+from stats_toolbox.copula.core import Copula
+from stats_toolbox.copula.independence import IndependenceCopula
+
+__all__: list[str] = ["Copula", "IndependenceCopula"]
