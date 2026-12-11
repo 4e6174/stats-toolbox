@@ -6,7 +6,12 @@ import numpy as np
 import pytest
 from copula_cases import case_ids, case_params
 
-from stats_toolbox.copula import Copula, GaussianCopula, IndependenceCopula
+from stats_toolbox.copula import (
+    ClaytonCopula,
+    Copula,
+    GaussianCopula,
+    IndependenceCopula,
+)
 from stats_toolbox.errors import (
     BroadcastError,
     InvalidArgumentError,
@@ -148,3 +153,23 @@ def test_gaussian_corr_is_read_only_and_copied():
         cop.corr[0, 1] = 0.0
     source[0, 1] = source[1, 0] = 0.0
     assert cop.corr[0, 1] == 0.5
+
+
+@pytest.mark.parametrize("theta", [0.0, -1.0, np.nan, np.inf])
+def test_clayton_invalid_theta(theta):
+    with pytest.raises(InvalidArgumentError):
+        ClaytonCopula(theta, 2)
+
+
+@pytest.mark.parametrize("dim", [1, 2.5])
+def test_clayton_invalid_dim(dim):
+    with pytest.raises(InvalidArgumentError):
+        ClaytonCopula(1.0, dim)
+
+
+def test_clayton_theta_is_read_only_and_copied():
+    source = np.array([1.0, 2.0])
+    cop = ClaytonCopula(source, 2)
+    assert not cop.theta.flags.writeable
+    source[0] = 5.0
+    assert cop.theta[0] == 1.0

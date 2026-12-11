@@ -5,8 +5,9 @@ the axis 0, on the left, and the batch is aligned on the right: points have shap
 (dim, n, *shape).
 """
 
+from stats_toolbox.copula.archimedean import ClaytonCopula
 from stats_toolbox.copula.core import Copula
 from stats_toolbox.copula.gaussian import GaussianCopula
 from stats_toolbox.copula.independence import IndependenceCopula
 
-__all__: list[str] = ["Copula", "GaussianCopula", "IndependenceCopula"]
+__all__: list[str] = ["ClaytonCopula", "Copula", "GaussianCopula", "IndependenceCopula"]

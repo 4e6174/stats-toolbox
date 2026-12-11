@@ -2,8 +2,7 @@ from typing import ClassVar
 
 import numpy as np
 
-from stats_toolbox.copula.core import Copula
-from stats_toolbox.errors import InvalidArgumentError
+from stats_toolbox.copula.core import Copula, check_dim
 from stats_toolbox.typing import (
     BroadcastableFloat,
     Density,
@@ -29,9 +28,7 @@ class IndependenceCopula(Copula):
         Args:
             dim (int): Dimension, an integer at least 2.
         """
-        if isinstance(dim, bool) or not isinstance(dim, (int, np.integer)) or dim < 2:
-            raise InvalidArgumentError(f"dim must be an integer >= 2, got {dim!r}")
-        self._dim = int(dim)
+        self._dim = check_dim(dim)
 
     @property
     def shape(self) -> Shape:

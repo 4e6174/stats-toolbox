@@ -7,7 +7,12 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from stats_toolbox.copula import Copula, GaussianCopula, IndependenceCopula
+from stats_toolbox.copula import (
+    ClaytonCopula,
+    Copula,
+    GaussianCopula,
+    IndependenceCopula,
+)
 
 
 @dataclass(frozen=True)
@@ -44,6 +49,14 @@ COPULA_CASES = [
         factory=lambda p: GaussianCopula(**p),
         make_params=lambda rng, shape, dim: {"corr": random_corr(rng, shape, dim)},
         has_cdf=False,
+    ),
+    CopulaCase(
+        "clayton",
+        factory=lambda p: ClaytonCopula(**p),
+        make_params=lambda rng, shape, dim: {
+            "theta": rng.uniform(0.5, 5.0, size=shape),
+            "dim": dim,
+        },
     ),
 ]
 

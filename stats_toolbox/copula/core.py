@@ -6,7 +6,7 @@ from numpy.typing import NDArray
 
 from stats_toolbox._mixins import NamingMixin
 from stats_toolbox._numpy_engine.checks import broadcast_with_shape, check_shapes
-from stats_toolbox.errors import ShapeError
+from stats_toolbox.errors import InvalidArgumentError, ShapeError
 from stats_toolbox.typing import (
     BroadcastableFloat,
     Density,
@@ -16,6 +16,13 @@ from stats_toolbox.typing import (
     Value,
 )
 from stats_toolbox.utils import as_rng, read_only_array
+
+
+def check_dim(dim: int) -> int:
+    """Check that dim is an integer at least 2, and return it as an int."""
+    if isinstance(dim, bool) or not isinstance(dim, (int, np.integer)) or dim < 2:
+        raise InvalidArgumentError(f"dim must be an integer >= 2, got {dim!r}")
+    return int(dim)
 
 
 class Copula(NamingMixin, ABC):
