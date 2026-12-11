@@ -9,6 +9,9 @@ class FitMixin(ABC):
 
     Subclasses make their constructor arguments optional, and call _set_fitted at the end of the constructor
     if they were given, and at the end of fit.
+
+    The host class must inherit from NamingMixin (for self.name) and call _check_ready() at the start of its
+    public operations.
     """
 
     _is_fitted: bool = False
@@ -38,7 +41,7 @@ class FitMixin(ABC):
             )
 
     def _check_ready(self) -> None:
-        # Hook of Distribution
+        # Hook called by the host class before its public operations
         self._check_fitted()
 
     def __repr__(self) -> str:

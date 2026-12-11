@@ -5,13 +5,12 @@ from functools import wraps
 import numpy as np
 from numpy.typing import NDArray
 
+from stats_toolbox._mixins import NamingMixin
 from stats_toolbox._numpy_engine.checks import (
     broadcast_with_shape,
     check_shapes,
 )
 from stats_toolbox._numpy_engine.utils import append_unit_axes
-from stats_toolbox.distribution.naming import NamingMixin
-from stats_toolbox.distribution.utils import as_rng
 from stats_toolbox.errors import InvalidArgumentError, UnsupportedOperationError
 from stats_toolbox.typing import (
     BroadcastableFloat,
@@ -23,6 +22,7 @@ from stats_toolbox.typing import (
     Shape,
     Value,
 )
+from stats_toolbox.utils import as_rng
 
 
 class Distribution(NamingMixin, ABC):

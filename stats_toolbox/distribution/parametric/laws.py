@@ -17,14 +17,13 @@ from scipy.special import (
 )
 
 from stats_toolbox import labels
+from stats_toolbox._mixins import FitMixin
 from stats_toolbox._numpy_engine.checks import check_sufficient_size
 from stats_toolbox.distribution.core import support
-from stats_toolbox.distribution.fit import FitMixin
 from stats_toolbox.distribution.parametric.core import (
     Parameters,
     ParametricDistribution,
 )
-from stats_toolbox.distribution.utils import check_domain, check_finite, read_only_array
 from stats_toolbox.errors import InvalidArgumentError, UnsupportedOperationError
 from stats_toolbox.typing import (
     BroadcastableFloat,
@@ -34,6 +33,7 @@ from stats_toolbox.typing import (
     Probability,
     Value,
 )
+from stats_toolbox.utils import check_domain, check_finite, read_only_array
 
 
 @support(lower=0.0)

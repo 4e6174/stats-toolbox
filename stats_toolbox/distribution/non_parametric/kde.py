@@ -5,6 +5,7 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.special import erf
 
+from stats_toolbox._mixins import FitMixin
 from stats_toolbox._numpy_engine.checks import (
     check_shapes,
     check_sufficient_size,
@@ -13,13 +14,6 @@ from stats_toolbox._numpy_engine.integration import normalize_with_antiderivativ
 from stats_toolbox._numpy_engine.kde import gaussian_kde_on_grid
 from stats_toolbox.distribution.approx.linear_approx import LinearApproxDistribution
 from stats_toolbox.distribution.core import Distribution
-from stats_toolbox.distribution.fit import FitMixin
-from stats_toolbox.distribution.utils import (
-    as_rng,
-    check_finite,
-    check_positive,
-    read_only_array,
-)
 from stats_toolbox.errors import (
     GridError,
     InvalidArgumentError,
@@ -34,6 +28,12 @@ from stats_toolbox.typing import (
     RngLike,
     Shape,
     Value,
+)
+from stats_toolbox.utils import (
+    as_rng,
+    check_finite,
+    check_positive,
+    read_only_array,
 )
 
 

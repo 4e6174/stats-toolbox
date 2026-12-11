@@ -1,5 +1,4 @@
-"""Helpers to implement distributions, shared by stats_toolbox.distribution and stats_toolbox.transforms: random
-generators, attribute and domain checks, read-only arrays."""
+"""Helpers shared by the objects of the library: random generators, attribute and domain checks, read-only arrays."""
 
 from functools import wraps
 
