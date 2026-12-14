@@ -36,7 +36,7 @@ Everything works on batches: a distribution object holds an array of independent
 
 **Copulas** (`stats_toolbox.copula`) describe the dependence between variables, apart from their marginal laws. Points have the axis of the dimension first, and batches work as for distributions.
 
-- `IndependenceCopula`, `GaussianCopula` (`cdf` by scipy, for a single copula) and `ClaytonCopula`: `pdf`, `cdf`, `sample` and `kendall_tau`
+- `IndependenceCopula`, `GaussianCopula` (`cdf` by scipy, slow for a large batch) and `ClaytonCopula`: `pdf`, `cdf`, `sample` and `kendall_tau`
 - `GaussianCopula` and `ClaytonCopula` can be created empty and fitted in place on samples with `fit`, approximate estimators, see [Copulas](docs/copula.md)
 - `JointDistribution`: copula and one marginal distribution per coordinate, with `pdf`, `cdf` and `sample`
 - `pseudo_observations`: rank transform of observations to the unit interval, to fit a copula without knowing the marginals

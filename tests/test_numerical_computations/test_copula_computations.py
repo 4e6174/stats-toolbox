@@ -72,3 +72,22 @@ def test_gaussian_cdf_independence_edges_and_determinism():
     np.testing.assert_array_equal(
         cop.cdf([[0.0, 0.4, 1.0], [0.3, 1.0, 0.7]]), [0.0, 0.4, 0.7]
     )
+
+
+def test_gaussian_cdf_of_a_batch_is_the_cdf_of_each_element():
+    """Each element of a batch gets its own correlation, also when an axis of size 1 of the copula is broadcast
+    against a larger axis of the points."""
+    rhos = [0.5, -0.5, 0.8]
+    corr = np.array([[[1.0, r], [r, 1.0]] for r in rhos])  # (3, 2, 2)
+    batch = GaussianCopula(np.moveaxis(corr, 0, -1))  # (2, 2, 3)
+    u = np.random.default_rng(2).uniform(0.1, 0.9, size=(2, 4, 3))
+    expected = np.stack(
+        [GaussianCopula(corr[k]).cdf(u[:, :, k]) for k in range(3)], axis=-1
+    )
+    np.testing.assert_array_equal(batch.cdf(u), expected)
+
+    single = GaussianCopula(np.array([[[1.0], [0.5]], [[0.5], [1.0]]]))  # shape (1,)
+    np.testing.assert_array_equal(
+        single.cdf(u[:, :, :1].repeat(5, axis=2)),
+        np.repeat(GaussianCopula(corr[0]).cdf(u[:, :, 0])[:, None], 5, axis=1),
+    )

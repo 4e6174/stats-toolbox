@@ -11,7 +11,6 @@ from stats_toolbox.copula.core import Copula
 from stats_toolbox.errors import (
     InvalidArgumentError,
     ShapeError,
-    UnsupportedOperationError,
 )
 from stats_toolbox.typing import (
     BroadcastableFloat,
@@ -35,8 +34,9 @@ class GaussianCopula(FitMixin, Copula):
 
     The cdf has no closed form: it is the cdf of the multivariate normal law at Phi^-1(u), computed by
     scipy.stats.multivariate_normal.cdf (a quasi-Monte-Carlo algorithm), with a fixed seed so that two calls agree.
-    Its accuracy is the one of scipy, of the order of 1e-5 by default, and it is slow in dimension 3 and more. It is
-    only available for a copula of shape (): a batch raises UnsupportedOperationError.
+    Its accuracy is the one of scipy, of the order of 1e-5 by default, and it is slow in dimension 3 and more. scipy
+    takes one correlation matrix, so the cdf loops over the elements of a batch in Python: it is slower for a large
+    batch.
 
     Math:
         c(u) = |R|^(-1/2) exp(-1/2 z^T (R^-1 - I) z), with z_i = Phi^-1(u_i)
@@ -160,22 +160,26 @@ class GaussianCopula(FitMixin, Copula):
         return np.exp(-0.5 * (self._logdet + quad))
 
     def _cdf(self, u: Value) -> Probability:
-        if self.shape != ():
-            raise UnsupportedOperationError.of(
-                "cdf",
-                self,
-                "the cdf is only available for a copula of shape (), not for a batch: build one copula per element",
-            )
         out = u.shape[1:]
         if 0 in out:
             return np.empty(out)
         # The scores of 0 and 1 are infinite: the clip keeps scipy away from infinities, at a cost of the order of
         # Phi(-_SCORE_LIMIT) on the cdf, far below the accuracy of the algorithm
         z = np.clip(ndtri(u), -_SCORE_LIMIT, _SCORE_LIMIT)
-        # Fixed generator: the quasi-Monte-Carlo algorithm of scipy is random, and two calls must agree
-        values = multivariate_normal.cdf(
-            np.moveaxis(z, 0, -1), cov=self._corr, rng=_SEED
-        )
+        values = np.empty(out)
+        # scipy takes one correlation matrix: loop over the elements of the batch, which are the last axes of out.
+        # An axis of size 1 of the copula is broadcast against a larger axis of out, hence the index 0
+        n_batch = len(self.shape)
+        for index in np.ndindex(*out[len(out) - n_batch :]):
+            corr_index = tuple(
+                0 if size == 1 else i for i, size in zip(index, self.shape)
+            )
+            # Fixed generator: the quasi-Monte-Carlo algorithm of scipy is random, and two calls must agree
+            values[(..., *index)] = multivariate_normal.cdf(
+                np.moveaxis(z[(slice(None), ..., *index)], 0, -1),
+                cov=self._corr[(slice(None), slice(None), *corr_index)],
+                rng=_SEED,
+            )
         lower = np.maximum(u.sum(axis=0) - self.dim + 1.0, 0.0)
         upper = u.min(axis=0)
         # A coordinate at 0 gives exactly 0, the clip removes the errors of the algorithm outside the Frechet

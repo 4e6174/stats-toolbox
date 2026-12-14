@@ -40,8 +40,6 @@ def test_shape_and_dim(case, shape, dim):
 @pytest.mark.parametrize("method", ["pdf", "cdf"])
 def test_output_shape(case, shape, dim, method):
     """The output has the shape broadcast(rest, shape), a numpy scalar if it is ()."""
-    if method == "cdf" and not case.has_cdf(shape):
-        pytest.skip("no cdf")
     cop = case.build(shape, dim)
     fn = getattr(cop, method)
     rng = np.random.default_rng(1)
@@ -142,12 +140,6 @@ def _valid_corr():
 def test_gaussian_invalid_corr(corr, error):
     with pytest.raises(error):
         GaussianCopula(corr)
-
-
-def test_gaussian_cdf_is_unsupported_for_a_batch():
-    corr = np.stack([np.eye(2), np.eye(2)], axis=-1)
-    with pytest.raises(UnsupportedOperationError, match="shape"):
-        GaussianCopula(corr).cdf(np.array([0.3, 0.4]))
 
 
 def test_gaussian_corr_is_read_only_and_copied():

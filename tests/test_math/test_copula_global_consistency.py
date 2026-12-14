@@ -10,12 +10,8 @@ from scipy.stats import kendalltau
 
 PARAMS = case_params()
 IDS = case_ids()
-CDF_PARAMS = [p for p in PARAMS if p[0].has_cdf(p[1])]
-CDF_IDS = [i for p, i in zip(PARAMS, IDS) if p[0].has_cdf(p[1])]
 D2 = [p for p in PARAMS if p[2] == 2]
 D2_IDS = [i for p, i in zip(PARAMS, IDS) if p[2] == 2]
-CDF_D2 = [p for p in D2 if p[0].has_cdf(p[1])]
-CDF_D2_IDS = [i for p, i in zip(D2, D2_IDS) if p[0].has_cdf(p[1])]
 
 N = 20_000
 
@@ -52,7 +48,7 @@ def test_pdf_is_zero_outside_the_open_cube(case, shape, dim):
             assert np.all(cop.pdf(u) == 0.0)
 
 
-@pytest.mark.parametrize("case, shape, dim", CDF_PARAMS, ids=CDF_IDS)
+@pytest.mark.parametrize("case, shape, dim", PARAMS, ids=IDS)
 def test_cdf_margins_and_zero(case, shape, dim):
     cop = case.build(shape, dim)
     rng = np.random.default_rng(3)
@@ -66,7 +62,7 @@ def test_cdf_margins_and_zero(case, shape, dim):
         assert np.all(cop.cdf(u) == 0.0)
 
 
-@pytest.mark.parametrize("case, shape, dim", CDF_PARAMS, ids=CDF_IDS)
+@pytest.mark.parametrize("case, shape, dim", PARAMS, ids=IDS)
 def test_cdf_frechet_bounds(case, shape, dim):
     cop = case.build(shape, dim)
     u = np.random.default_rng(4).uniform(size=(dim, 500, *shape))
@@ -92,7 +88,7 @@ def test_pdf_integrates_to_one(case, shape, dim):
     np.testing.assert_allclose(total, 1.0, atol=2e-2)
 
 
-@pytest.mark.parametrize("case, shape, dim", CDF_D2, ids=CDF_D2_IDS)
+@pytest.mark.parametrize("case, shape, dim", D2, ids=D2_IDS)
 def test_pdf_is_the_cross_derivative_of_the_cdf(case, shape, dim):
     """Central finite differences of step h: error of order h^2 on the derivatives, and eps/h^2 from rounding."""
     cop = case.build(shape, dim)
