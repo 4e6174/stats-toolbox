@@ -1,9 +1,11 @@
-from typing import ClassVar
+from typing import ClassVar, Self
 
 import numpy as np
 from numpy.typing import NDArray
 from scipy.special import ndtr, ndtri
 
+from stats_toolbox._mixins import FitMixin
+from stats_toolbox._numpy_engine.checks import check_sufficient_size
 from stats_toolbox.copula.core import Copula
 from stats_toolbox.errors import (
     InvalidArgumentError,
@@ -23,7 +25,7 @@ from stats_toolbox.utils import as_rng, check_domain, check_finite, read_only_ar
 _TOLERANCE = 1e-12
 
 
-class GaussianCopula(Copula):
+class GaussianCopula(FitMixin, Copula):
     """Gaussian copula of correlation matrix `corr`, of shape (dim, dim, *shape).
 
     The cdf has no closed form: it raises UnsupportedOperationError.
@@ -31,16 +33,68 @@ class GaussianCopula(Copula):
     Math:
         c(u) = |R|^(-1/2) exp(-1/2 z^T (R^-1 - I) z), with z_i = Phi^-1(u_i)
         tau_ij = 2 / pi arcsin(R_ij)
+
+    Args:
+        corr (BroadcastableFloat | None): Correlation matrices, shape (dim, dim, *shape): symmetric, with a unit
+            diagonal, and positive definite. If omitted, the copula is not fitted: call fit before use.
     """
 
     _cls_default_name: ClassVar[str] = "GaussianCopula"
 
-    def __init__(self, corr: BroadcastableFloat) -> None:
-        """
+    def __init__(self, corr: BroadcastableFloat | None = None) -> None:
+        if corr is None:
+            return
+        self._set_state(corr)
+        self._set_fitted()
+
+    def fit(self, samples: Value) -> Self:
+        """Fit by the correlation of the normal scores: the correlation matrix is the empirical correlation of
+        Phi^-1(samples).
+
+        This is the usual approximation of the maximum likelihood estimator, not the estimator itself: the exact
+        maximum likelihood would also have to enforce the unit diagonal while maximizing the likelihood of the
+        copula, which has no closed form, and no numerical optimization is done here.
+
+        The samples are on the scale of the copula: give pseudo-observations, see pseudo_observations, when the
+        marginals are unknown. The dimension of the copula is taken from the samples.
+
         Args:
-            corr (BroadcastableFloat): Correlation matrices, shape (dim, dim, *shape): symmetric, with a unit
-                diagonal, and positive definite.
+            samples (Value): Observations in the open interval (0, 1), at least dim + 1 of them and not constant.
+                Shape (dim, n_samples, *shape).
+
+        Returns:
+            Self: The fitted copula.
         """
+        samples = read_only_array(samples)
+        if samples.ndim < 2 or samples.shape[0] < 2:
+            raise ShapeError(
+                f"samples must have shape (dim, n_samples, ...) with dim >= 2, got {samples.shape}"
+            )
+        dim = samples.shape[0]
+        check_sufficient_size(samples, axis=1, min_size=dim + 1)
+        check_finite("samples", samples)
+        check_domain(
+            "samples",
+            samples,
+            (samples > 0) & (samples < 1),
+            "in the open interval (0, 1)",
+        )
+        scores = ndtri(samples)
+        scores = scores - scores.mean(axis=1, keepdims=True)
+        cov = np.einsum("in...,jn...->ij...", scores, scores)
+        std = np.sqrt(np.einsum("ii...->i...", cov))
+        check_domain(
+            "samples",
+            samples,
+            np.all(std > 0, axis=0),
+            "not constant along the observations",
+        )
+        self._set_state(cov / (std[:, None] * std[None, :]))
+        self._set_fitted()
+        return self
+
+    def _set_state(self, corr: BroadcastableFloat) -> None:
+        """Validate corr and assign it, with its derived quantities, only if it is valid."""
         corr = read_only_array(corr)
         if corr.ndim < 2 or corr.shape[0] != corr.shape[1] or corr.shape[0] < 2:
             raise ShapeError(
@@ -77,14 +131,16 @@ class GaussianCopula(Copula):
     @property
     def corr(self) -> NDArray[np.float64]:
         """Correlation matrices, shape (dim, dim, *shape), read-only."""
+        self._check_fitted()
         return self._corr
 
     @property
     def shape(self) -> Shape:
-        return self._corr.shape[2:]
+        return self.corr.shape[2:]
 
     @property
     def dim(self) -> int:
+        self._check_fitted()
         return self._dim
 
     def _pdf(self, u: Value) -> Density:
