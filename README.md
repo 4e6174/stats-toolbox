@@ -74,6 +74,7 @@ Then see the tools at work on concrete cases, in [notebooks/](notebooks/). They 
 - [Insurance capital and reinsurance](notebooks/07_insurance_capital.ipynb): capital of four branches by convolution, and the best reinsurance ceiling, as a censored law, against the margin of the reinsurer
 - [Grid reserve over a year](notebooks/08_grid_reserve.ipynb): daily reserve from four seasonal sources, one convolution for 365 days, and the atom of the outages
 - [Grid connection of a charging station](notebooks/09_ev_charging.ipynb): random sum of sessions from its characteristic function, `PlaceholderDistribution` and `relax`
+- [Portfolio risk and tail dependence](notebooks/10_portfolio_risk.ipynb): independence, Gaussian and Clayton copulas fitted on two equity indices and compared on simulated samples and joint probability of low returns, then VaR and Expected Shortfall of the portfolio
 
 ## Documentation
 
