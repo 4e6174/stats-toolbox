@@ -18,7 +18,7 @@ Everything works on batches: a distribution object holds an array of independent
 - `relax`: continuous approximation of a distribution, whose methods and moments it does not provide are approximated on a grid, see [Approximating a distribution](docs/approximation.md)
 - `lighten`: light approximation of a slow distribution, whose methods are all replaced by their interpolation on a grid, see [Approximating a distribution](docs/approximation.md)
 
-`Normal`, `Exponential`, `LogNormal` and `KDEDistribution` can be created empty and fitted in place on observed samples with `fit`, see [Fitting distributions](docs/fit.md).
+`Normal`, `Exponential`, `LogNormal` and `KDEDistribution` can be created empty and fitted in place on observed samples with `fit`, see [Fitting distributions](docs/fit.md). So can the copulas `GaussianCopula` and `ClaytonCopula`, see [Copulas](docs/copula.md).
 
 **Transforms** (`stats_toolbox.transforms`) build a new distribution from existing ones.
 
@@ -33,6 +33,13 @@ Everything works on batches: a distribution object holds an array of independent
 - `auto_grid`: grid of the computation, chosen from the distributions
 - `FourierGrid`: regular grid of the computation, with its dual frequency grid
 - `stats_toolbox.convolution.arrays`: advanced API on values sampled on a grid, `convolve_pdf_values`, `convolve_cf_values`, `fourier_transform`, `inverse_fourier_transform` and `sort_frequencies`
+
+**Copulas** (`stats_toolbox.copula`) describe the dependence between variables, apart from their marginal laws. Points have the axis of the dimension first, and batches work as for distributions.
+
+- `IndependenceCopula`, `GaussianCopula` (no closed form `cdf`) and `ClaytonCopula`: `pdf`, `cdf`, `sample` and `kendall_tau`
+- `GaussianCopula` and `ClaytonCopula` can be created empty and fitted in place on samples with `fit`, approximate estimators, see [Copulas](docs/copula.md)
+- `JointDistribution`: copula and one marginal distribution per coordinate, with `pdf`, `cdf` and `sample`
+- `pseudo_observations`: rank transform of observations to the unit interval, to fit a copula without knowing the marginals
 
 The numerical routines behind these tools live in `stats_toolbox._numpy_engine`, an internal module that is not part of the public API.
 
@@ -74,5 +81,6 @@ Then see the tools at work on concrete cases, in [notebooks/](notebooks/). They 
 - [Sums of independent variables](docs/convolution.md): choice of the grid, accuracy, advanced API on arrays
 - [Piecewise linear interpolation](docs/linear_interpolation.md): grids, exactness, repeated values for icdfs, shapes
 - [Fitting distributions](docs/fit.md): distributions that can be fitted on samples, estimators, rules and errors
+- [Copulas](docs/copula.md): shapes, available copulas, fitting, joint distributions and errors
 - [Approximating a distribution](docs/approximation.md): `relax` and `lighten`, filling the gaps of a distribution or making it fast to evaluate
 - [Tests](docs/tests.md): organization of the tests, and what to write when adding a distribution
