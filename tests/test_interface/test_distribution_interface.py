@@ -25,6 +25,7 @@ from stats_toolbox.distribution.special import PlaceholderDistribution
 from stats_toolbox.errors import (
     GridError,
     InvalidArgumentError,
+    NotFittedError,
     ShapeError,
     UnsupportedOperationError,
 )
@@ -113,6 +114,31 @@ def test_lognormal_fit_leaves_the_distribution_unchanged_on_failure():
         assert not dist.is_fitted
     with pytest.raises(InvalidArgumentError):
         LogNormal(mu=0.0)
+
+
+def test_unfitted_distribution_raises_until_fit():
+    """An empty distribution raises NotFittedError on every public operation, and none after fit. Tested on a
+    Normal, the check being shared by all the distributions that can be fitted."""
+    dist = Normal()
+    assert not dist.is_fitted
+    operations = [
+        lambda: dist.pdf(0.0),
+        lambda: dist.cdf(0.0),
+        lambda: dist.icdf(0.5),
+        lambda: dist.cf(0.0),
+        lambda: dist.sample(3),
+        lambda: dist.shape,
+        lambda: dist.mean,
+        lambda: dist.var,
+    ]
+    for operation in operations:
+        with pytest.raises(NotFittedError):
+            operation()
+
+    dist.fit(np.arange(5.0))
+    assert dist.is_fitted
+    for operation in operations:
+        operation()
 
 
 def test_support_open_bounds_are_never_given_to_the_methods():

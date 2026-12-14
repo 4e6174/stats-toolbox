@@ -20,7 +20,6 @@ class CopulaCase:
     name: str
     factory: Callable[[dict], Copula]
     make_params: Callable[[np.random.Generator, tuple, int], dict]
-    has_cdf: bool = True
     shapes: list[tuple] = field(default_factory=lambda: [(), (3,)])
     dims: list[int] = field(default_factory=lambda: [2, 3])
 
@@ -48,7 +47,6 @@ COPULA_CASES = [
         "gaussian",
         factory=lambda p: GaussianCopula(**p),
         make_params=lambda rng, shape, dim: {"corr": random_corr(rng, shape, dim)},
-        has_cdf=False,
     ),
     CopulaCase(
         "clayton",

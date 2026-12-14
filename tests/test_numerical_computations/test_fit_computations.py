@@ -3,10 +3,10 @@ Values of the fits: estimators against their definition.
 """
 
 import numpy as np
-import pytest
+from scipy.special import ndtri
 
+from stats_toolbox.copula import ClaytonCopula, GaussianCopula
 from stats_toolbox.distribution import Exponential, KDEDistribution, LogNormal, Normal
-from stats_toolbox.errors import NotFittedError
 
 
 def test_normal_fit_is_maximum_likelihood():
@@ -93,26 +93,41 @@ def test_kde_fast_estimate_matches_exact_kde():
     np.testing.assert_allclose(estimate.var, kde.var, rtol=1e-14)
 
 
-def test_unfitted_distribution_raises_until_fit():
-    """An empty distribution raises NotFittedError on every public operation, and none after fit. Tested on a
-    Normal, the check being shared by all the distributions that can be fitted."""
-    dist = Normal()
-    assert not dist.is_fitted
-    operations = [
-        lambda: dist.pdf(0.0),
-        lambda: dist.cdf(0.0),
-        lambda: dist.icdf(0.5),
-        lambda: dist.cf(0.0),
-        lambda: dist.sample(3),
-        lambda: dist.shape,
-        lambda: dist.mean,
-        lambda: dist.var,
-    ]
-    for operation in operations:
-        with pytest.raises(NotFittedError):
-            operation()
+def test_gaussian_copula_fit_is_correlation_of_normal_scores():
+    """The fitted correlation is the empirical correlation of the normal scores of each element, and it is close
+    to the true one on a large sample."""
+    rng = np.random.default_rng(0)
+    true_corr = np.array(
+        [[[1.0, 0.7], [0.7, 1.0]], [[1.0, -0.3], [-0.3, 1.0]]]
+    )  # (2, 2, 2): first matrix is the first element
+    corr = np.moveaxis(true_corr, 0, -1)  # (2, 2, 2) with the batch axis last
+    samples = GaussianCopula(corr).sample(20000, rng=rng)  # (2, n, 2)
+    fitted = GaussianCopula().fit(samples)
+    assert fitted.is_fitted
+    assert fitted.shape == (2,)
+    for k in range(2):
+        np.testing.assert_allclose(
+            fitted.corr[:, :, k], np.corrcoef(ndtri(samples[:, :, k])), rtol=1e-12
+        )
+    np.testing.assert_allclose(fitted.corr, corr, atol=0.02)
 
-    dist.fit(np.arange(5.0))
-    assert dist.is_fitted
-    for operation in operations:
-        operation()
+
+def test_clayton_copula_fit_inverts_kendall_tau():
+    """On explicit samples with a known tau, theta = 2 tau / (1 - tau): tau = 2/3 gives 4 and tau = 1/3 gives 1.
+    On a large Clayton sample, the fit is close to the true theta."""
+    # 4 points per element, shape (dim=2, n=4, 2): 1 discordant pair out of 6, then 2 out of 6
+    x = [0.1, 0.2, 0.3, 0.4]
+    samples = np.stack(
+        [
+            np.stack([x, [0.1, 0.3, 0.2, 0.4]], axis=0),
+            np.stack([x, [0.2, 0.1, 0.4, 0.3]], axis=0),
+        ],
+        axis=-1,
+    )
+    fitted = ClaytonCopula().fit(samples)
+    assert fitted.is_fitted
+    np.testing.assert_allclose(fitted.theta, [4.0, 1.0], rtol=1e-12)
+
+    theta = np.array([0.5, 2.0, 6.0])
+    large = ClaytonCopula(theta, dim=3).sample(5000, rng=np.random.default_rng(0))
+    np.testing.assert_allclose(ClaytonCopula().fit(large).theta, theta, rtol=0.1)

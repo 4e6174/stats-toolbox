@@ -41,3 +41,53 @@ def test_pseudo_observations_ties_get_the_mean_rank():
         pseudo_observations(samples),
         np.array([[1, 2.5, 2.5, 4], [2.5, 2.5, 2.5, 2.5]]) / 5,
     )
+
+
+def test_gaussian_cdf_matches_the_orthant_probabilities():
+    """At u = 1/2, C is the probability of the negative orthant: 1/4 + arcsin(rho) / (2 pi) in dimension 2, and
+    1/8 + (arcsin(rho_12) + arcsin(rho_13) + arcsin(rho_23)) / (4 pi) in dimension 3. The accuracy of scipy is of
+    the order of 1e-5, hence the tolerance."""
+    for rho in [-0.7, 0.0, 0.3, 0.95]:
+        np.testing.assert_allclose(
+            GaussianCopula([[1.0, rho], [rho, 1.0]]).cdf([0.5, 0.5]),
+            0.25 + np.arcsin(rho) / (2 * np.pi),
+            atol=1e-5,
+        )
+    r12, r13, r23 = 0.5, 0.3, -0.2
+    corr = [[1.0, r12, r13], [r12, 1.0, r23], [r13, r23, 1.0]]
+    expected = 1 / 8 + (np.arcsin(r12) + np.arcsin(r13) + np.arcsin(r23)) / (4 * np.pi)
+    np.testing.assert_allclose(
+        GaussianCopula(corr).cdf([0.5, 0.5, 0.5]), expected, atol=1e-5
+    )
+
+
+def test_gaussian_cdf_independence_edges_and_determinism():
+    """R = I gives the product, a coordinate at 0 gives exactly 0, a coordinate at 1 drops out, and two calls give
+    the same values although the algorithm of scipy is random."""
+    u = np.random.default_rng(1).uniform(size=(3, 20))
+    cop = GaussianCopula(np.eye(3))
+    np.testing.assert_allclose(cop.cdf(u), u.prod(axis=0), atol=1e-5)
+    np.testing.assert_array_equal(cop.cdf(u), cop.cdf(u))
+    cop = GaussianCopula([[1.0, 0.5], [0.5, 1.0]])
+    np.testing.assert_array_equal(
+        cop.cdf([[0.0, 0.4, 1.0], [0.3, 1.0, 0.7]]), [0.0, 0.4, 0.7]
+    )
+
+
+def test_gaussian_cdf_of_a_batch_is_the_cdf_of_each_element():
+    """Each element of a batch gets its own correlation, also when an axis of size 1 of the copula is broadcast
+    against a larger axis of the points."""
+    rhos = [0.5, -0.5, 0.8]
+    corr = np.array([[[1.0, r], [r, 1.0]] for r in rhos])  # (3, 2, 2)
+    batch = GaussianCopula(np.moveaxis(corr, 0, -1))  # (2, 2, 3)
+    u = np.random.default_rng(2).uniform(0.1, 0.9, size=(2, 4, 3))
+    expected = np.stack(
+        [GaussianCopula(corr[k]).cdf(u[:, :, k]) for k in range(3)], axis=-1
+    )
+    np.testing.assert_array_equal(batch.cdf(u), expected)
+
+    single = GaussianCopula(np.array([[[1.0], [0.5]], [[0.5], [1.0]]]))  # shape (1,)
+    np.testing.assert_array_equal(
+        single.cdf(u[:, :, :1].repeat(5, axis=2)),
+        np.repeat(GaussianCopula(corr[0]).cdf(u[:, :, 0])[:, None], 5, axis=1),
+    )
