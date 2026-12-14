@@ -3,6 +3,7 @@ from typing import ClassVar, Self
 import numpy as np
 from numpy.typing import NDArray
 from scipy.special import ndtr, ndtri
+from scipy.stats import multivariate_normal
 
 from stats_toolbox._mixins import FitMixin
 from stats_toolbox._numpy_engine.checks import check_sufficient_size
@@ -24,14 +25,22 @@ from stats_toolbox.utils import as_rng, check_domain, check_finite, read_only_ar
 
 _TOLERANCE = 1e-12
 
+# Scores are clipped to +-_SCORE_LIMIT in the cdf, and the generator of its algorithm is seeded with _SEED
+_SCORE_LIMIT = 10.0
+_SEED = 0
+
 
 class GaussianCopula(FitMixin, Copula):
     """Gaussian copula of correlation matrix `corr`, of shape (dim, dim, *shape).
 
-    The cdf has no closed form: it raises UnsupportedOperationError.
+    The cdf has no closed form: it is the cdf of the multivariate normal law at Phi^-1(u), computed by
+    scipy.stats.multivariate_normal.cdf (a quasi-Monte-Carlo algorithm), with a fixed seed so that two calls agree.
+    Its accuracy is the one of scipy, of the order of 1e-5 by default, and it is slow in dimension 3 and more. It is
+    only available for a copula of shape (): a batch raises UnsupportedOperationError.
 
     Math:
         c(u) = |R|^(-1/2) exp(-1/2 z^T (R^-1 - I) z), with z_i = Phi^-1(u_i)
+        C(u) = P(Z_1 <= z_1, ..., Z_d <= z_d), with Z normal of correlation R
         tau_ij = 2 / pi arcsin(R_ij)
 
     Args:
@@ -151,9 +160,27 @@ class GaussianCopula(FitMixin, Copula):
         return np.exp(-0.5 * (self._logdet + quad))
 
     def _cdf(self, u: Value) -> Probability:
-        raise UnsupportedOperationError.of(
-            "cdf", self, "no closed form for the multivariate normal cdf"
+        if self.shape != ():
+            raise UnsupportedOperationError.of(
+                "cdf",
+                self,
+                "the cdf is only available for a copula of shape (), not for a batch: build one copula per element",
+            )
+        out = u.shape[1:]
+        if 0 in out:
+            return np.empty(out)
+        # The scores of 0 and 1 are infinite: the clip keeps scipy away from infinities, at a cost of the order of
+        # Phi(-_SCORE_LIMIT) on the cdf, far below the accuracy of the algorithm
+        z = np.clip(ndtri(u), -_SCORE_LIMIT, _SCORE_LIMIT)
+        # Fixed generator: the quasi-Monte-Carlo algorithm of scipy is random, and two calls must agree
+        values = multivariate_normal.cdf(
+            np.moveaxis(z, 0, -1), cov=self._corr, rng=_SEED
         )
+        lower = np.maximum(u.sum(axis=0) - self.dim + 1.0, 0.0)
+        upper = u.min(axis=0)
+        # A coordinate at 0 gives exactly 0, the clip removes the errors of the algorithm outside the Frechet
+        # bounds
+        return np.where(np.any(u <= 0.0, axis=0), 0.0, np.clip(values, lower, upper))
 
     def _sample(self, n: int, shape: Shape, rng: RngLike) -> Value:
         eps = as_rng(rng).standard_normal((self.dim, n, *shape))

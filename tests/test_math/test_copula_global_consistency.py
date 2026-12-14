@@ -10,12 +10,12 @@ from scipy.stats import kendalltau
 
 PARAMS = case_params()
 IDS = case_ids()
-CDF_PARAMS = [p for p in PARAMS if p[0].has_cdf]
-CDF_IDS = [i for p, i in zip(PARAMS, IDS) if p[0].has_cdf]
+CDF_PARAMS = [p for p in PARAMS if p[0].has_cdf(p[1])]
+CDF_IDS = [i for p, i in zip(PARAMS, IDS) if p[0].has_cdf(p[1])]
 D2 = [p for p in PARAMS if p[2] == 2]
 D2_IDS = [i for p, i in zip(PARAMS, IDS) if p[2] == 2]
-CDF_D2 = [p for p in D2 if p[0].has_cdf]
-CDF_D2_IDS = [i for p, i in zip(D2, D2_IDS) if p[0].has_cdf]
+CDF_D2 = [p for p in D2 if p[0].has_cdf(p[1])]
+CDF_D2_IDS = [i for p, i in zip(D2, D2_IDS) if p[0].has_cdf(p[1])]
 
 N = 20_000
 

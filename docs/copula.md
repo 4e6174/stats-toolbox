@@ -52,8 +52,16 @@ A copula has a `shape` (a batch of independent copulas, as for a distribution, s
 | Copula | Parameters | `pdf` | `cdf` | `sample` | `kendall_tau` | `fit` |
 |---|---|---|---|---|---|---|
 | `IndependenceCopula(dim)` | none | yes | yes | yes | yes | nothing to fit |
-| `GaussianCopula(corr)` | `corr`, shape `(dim, dim, *shape)`: symmetric, unit diagonal, positive definite | yes | no: `UnsupportedOperationError` | yes | yes | yes |
+| `GaussianCopula(corr)` | `corr`, shape `(dim, dim, *shape)`: symmetric, unit diagonal, positive definite | yes | yes, by `scipy`, for a copula of shape `()` only: `UnsupportedOperationError` for a batch | yes | yes | yes |
 | `ClaytonCopula(theta, dim)` | `theta > 0`, lower tail dependence | yes | yes | yes | yes | yes |
+
+The `cdf` of the `GaussianCopula` is the one of the multivariate normal law at `Phi^-1(u)`, computed by `scipy.stats.multivariate_normal.cdf`, in any dimension. Three things to know:
+
+- **Accuracy.** The algorithm is a quasi-Monte-Carlo one (Genz), with the default tolerance of scipy, of the order of 1e-5. In dimension 2 it is much more accurate in practice.
+- **Reproducibility.** The algorithm is random: the copula seeds it with a fixed value, so that two calls with the same points give the same values. The error is a fixed perturbation, not a noise that averages out.
+- **Cost and batches.** Measured, 1000 points cost about 15 ms in dimension 2 and 0.7 s in dimension 3, and the cost grows with the dimension. scipy takes one correlation matrix: the `cdf` is only available for a copula of shape `()`, and a batch raises `UnsupportedOperationError`. Build one copula per element, or evaluate the elements one by one.
+
+The scores of the points at 0 or 1 are infinite: they are clipped to ±10, which changes the cdf by about 1e-23.
 
 ## 4. Fitting
 
@@ -81,7 +89,7 @@ The dimension of both copulas is taken from the samples: `ClaytonCopula(theta, d
 | Method | Result | Requires |
 |---|---|---|
 | `pdf(x)` | `c(F_1(x_1), ..., F_d(x_d)) * prod_i f_i(x_i)` | `pdf` and `cdf` of the marginals |
-| `cdf(x)` | `C(F_1(x_1), ..., F_d(x_d))` | a copula with a `cdf`: not the Gaussian one |
+| `cdf(x)` | `C(F_1(x_1), ..., F_d(x_d))` | a copula with a `cdf`, so not a batch of `GaussianCopula` |
 | `sample(n, rng)` | shape `(dim, n, *shape)` | `icdf` of every marginal, see `relax` in [approximation.md](approximation.md) |
 | `mean`, `var` | moments of the marginals, shape `(dim, *shape)` | |
 
@@ -92,5 +100,5 @@ The dimension of both copulas is taken from the samples: `ClaytonCopula(theta, d
 | `ShapeError` | A point without an axis 0 of size `dim`, a `corr` that is not `(dim, dim, ...)`, or samples to fit without an axis 0 of size at least 2 or with too few observations (at least `dim + 1` for a `GaussianCopula`, 2 for a `ClaytonCopula`) |
 | `BroadcastError` | `rest` does not broadcast with the shape of the copula |
 | `InvalidArgumentError` | `dim` below 2, only one of `theta` and `dim` given to `ClaytonCopula`, `theta` not strictly positive, a `corr` not symmetric, without unit diagonal or not positive definite, non finite samples, samples outside (0, 1) for a `GaussianCopula`, a constant coordinate, or a non positive Kendall's tau for a `ClaytonCopula` |
-| `UnsupportedOperationError` | `cdf` of a `GaussianCopula`, `sample` of a `JointDistribution` whose marginals have no `icdf` |
+| `UnsupportedOperationError` | `cdf` of a batch of `GaussianCopula`, `sample` of a `JointDistribution` whose marginals have no `icdf` |
 | `NotFittedError` | A copula created empty is used before `fit` |

@@ -20,9 +20,12 @@ class CopulaCase:
     name: str
     factory: Callable[[dict], Copula]
     make_params: Callable[[np.random.Generator, tuple, int], dict]
-    has_cdf: bool = True
+    cdf_shapes: list[tuple] | None = None  # None: the cdf is available for every shape
     shapes: list[tuple] = field(default_factory=lambda: [(), (3,)])
     dims: list[int] = field(default_factory=lambda: [2, 3])
+
+    def has_cdf(self, shape: tuple) -> bool:
+        return self.cdf_shapes is None or shape in self.cdf_shapes
 
     def build(self, shape: tuple, dim: int) -> Copula:
         return self.factory(self.make_params(np.random.default_rng(0), shape, dim))
@@ -48,7 +51,7 @@ COPULA_CASES = [
         "gaussian",
         factory=lambda p: GaussianCopula(**p),
         make_params=lambda rng, shape, dim: {"corr": random_corr(rng, shape, dim)},
-        has_cdf=False,
+        cdf_shapes=[()],
     ),
     CopulaCase(
         "clayton",
